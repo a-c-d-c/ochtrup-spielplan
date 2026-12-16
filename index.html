@@ -3156,7 +3156,7 @@ function renderAktivList() {
   let body = '', nr = 0;
   for (const p of rows) {
     const off = _isInaktiv(p);
-    const lk = p.lk && p.lk !== '–' ? _fmtLK(p.lk) : '–';
+    const lk = p.lk && p.lk !== '–' ? _fmtLK(p.lk) + (p.lkBericht ? '*' : '') : '–';
     body += `<tr${off ? ' class="is-inaktiv"' : ''} data-pk="${esc(_pk(p)).replace(/"/g, '&quot;')}" onclick="toggleInaktiv(this)">`
       + '<td class="ak-nr">' + (++nr) + '</td><td>' + esc(p.name) + '</td><td>' + esc(String(p.year || '–')) + '</td><td>' + esc(lk) + '</td>'
       + '<td class="aktiv-state">' + (off ? 'inaktiv' : 'aktiv') + '</td></tr>';
@@ -3270,7 +3270,7 @@ function renderAltersklassen() {
   let body = '';
   let nr = 0;
   for (const { p, c } of rows) {
-    const lk = p.lk && p.lk !== '–' ? _fmtLK(p.lk) : '–';
+    const lk = p.lk && p.lk !== '–' ? _fmtLK(p.lk) + (p.lkBericht ? '*' : '') : '–';
     body += '<tr><td class="ak-nr">' + (++nr) + '</td><td>' + _nameLink(p, esc(p.name)) + '</td><td>' + esc(lk)
       + (p.stichtag ? '<small class="ak-stichtag">' + esc(p.stichtag.datum + ' ' + _fmtLK(p.stichtag.lk)) + '</small>' : '') + '</td><td>' + esc(String(p.year))
       + '</td><td class="ak-tag ak-' + c.cat + '">' + esc(c.abbr) + '</td>' + (mixed ? '<td>' + c.g + '</td>' : '') + '</tr>';
@@ -3733,7 +3733,8 @@ function lkStandHtml() {
   const staende = a ? [a.erstellt] : ['1', '0'].map(g => (_aktuell.seiten['clubRankinglistLK|' + g] || {}).stand);
   const da = staende.filter(Boolean).sort();
   const text = da.length ? 'LK-Stand: ' + new Date(da[0]).toLocaleDateString('de-DE') : 'LK noch nicht übernommen';
-  return `<div class="inaktiv-hint">${text} · Tagesaktuell auf liga.nu: ${ligaNuLink(LK_BASE + '&gender=1', 'Herren')}, ${ligaNuLink(LK_BASE + '&gender=0', 'Damen')}</div>`;
+  const stern = (_statistikData || []).some(p => p.lkBericht) ? '<br>* LK aus dem letzten Spielbericht, nicht in der LK-Liste des Vereins.' : '';
+  return `<div class="inaktiv-hint">${text} · Tagesaktuell auf liga.nu: ${ligaNuLink(LK_BASE + '&gender=1', 'Herren')}, ${ligaNuLink(LK_BASE + '&gender=0', 'Damen')}${stern}</div>`;
 }
 
 async function loadStatistik() {
@@ -3930,7 +3931,8 @@ function _parseEinzel(cells, match, playerMap) {
     .filter(t => t.includes(',') && /[a-zA-ZäöüÄÖÜß]{2}/.test(t));
   if (nameCells.length < 2) return;
 
-  const name = _extractName(match.isHome ? nameCells[0] : nameCells[1]);
+  const zelle = match.isHome ? nameCells[0] : nameCells[1];
+  const name  = _extractName(zelle);
   if (!name) return;
 
   const scores = cells.map(c => c.textContent.trim()).filter(t => /^\d+:\d+$/.test(t));
@@ -3938,7 +3940,14 @@ function _parseEinzel(cells, match, playerMap) {
 
   let cw = 0, ow = 0;
   scores.forEach(s => { const [a, b] = s.split(':').map(Number); (match.isHome ? a > b : b > a) ? cw++ : ow++; });
-  _addStat(playerMap, name, 'einzel', cw > ow);
+  const p = _addStat(playerMap, name, 'einzel', cw > ow, match);
+  // Nicht in der LK-Liste des Vereins: LK aus dem jüngsten Bericht, in der Anzeige mit * markiert
+  const lkM = zelle.match(/LK\s*(\d{1,2}(?:[.,]\d)?)/);
+  const tag = toDate(match.dateStr || '');
+  if (lkM && (!p.lk || p.lk === '–' || (p.lkBericht && tag > p.lkBericht))) {
+    p.lk = lkM[1].replace(',', '.');
+    p.lkBericht = tag || new Date(0);
+  }
 }
 
 function _parseDoppel(cells, match, playerMap) {
@@ -3961,7 +3970,7 @@ function _parseDoppel(cells, match, playerMap) {
   const won = cw > ow;
   players.forEach(raw => {
     const name = _extractName(raw);
-    if (name) _addStat(playerMap, name, 'doppel', won);
+    if (name) _addStat(playerMap, name, 'doppel', won, match);
   });
 }
 
@@ -3980,11 +3989,18 @@ function _normName(n) {
     .replace(/\s+/g, ' ').trim();
 }
 
-function _addStat(playerMap, name, type, won) {
+function _addStat(playerMap, name, type, won, match) {
   const key = _normName(name);
-  if (!playerMap[key]) playerMap[key] = { name, lk: '–', gender: 'x', einzelWins: 0, einzelLosses: 0, doppelWins: 0, doppelLosses: 0 };
+  if (!playerMap[key]) {
+    // Weder LK-Liste noch Kader: Geschlecht aus der Mannschaft, bei Mixed aus dem Vornamen.
+    // Bleibt es offen (''), ist der Spieler immer sichtbar.
+    const t = match.label || '';
+    const g = /mixed/i.test(t) ? _guessGenderByName(name) : /damen|juniorinnen/i.test(t) ? 'w' : /herren|junioren/i.test(t) ? 'm' : _guessGenderByName(name);
+    playerMap[key] = { name, year: '', lk: '–', gender: g || '', realGender: g || '', einzelWins: 0, einzelLosses: 0, doppelWins: 0, doppelLosses: 0 };
+  }
   if (won) playerMap[key][type + 'Wins']++;
   else     playerMap[key][type + 'Losses']++;
+  return playerMap[key];
 }
 
 function _statDiff(p, col) {
@@ -4069,7 +4085,7 @@ function renderStatistikTable(container) {
       <td class="stat-nr">${++nr}</td>
       <td><div class="stat-name-cell"><div class="stat-name">${_nameLink(p, nameHtml)}</div>${badge}</div></td>
       <td>${esc(p.year || '–')}</td>
-      <td>${esc(_fmtLK(p.lk))}</td>
+      <td>${esc(_fmtLK(p.lk))}${p.lkBericht ? '*' : ''}</td>
       <td>${_fmtStat(gw, gl)}</td>
       <td>${_fmtStat(p.einzelWins, p.einzelLosses)}</td>
       <td>${_fmtStat(p.doppelWins, p.doppelLosses)}</td>
