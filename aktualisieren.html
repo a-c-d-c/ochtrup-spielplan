@@ -6,21 +6,14 @@
 body{font:17px/1.5 -apple-system,system-ui,sans-serif;max-width:640px;margin:0 auto;padding:24px 16px 60px;background:light-dark(#f0f2f8,#12162a);color:light-dark(#1a1d2e,#e8eaf5)}
 h1{font-size:1.5em}h2{font-size:1.1em;margin-top:2em}a{color:light-dark(#2545b0,#9db2ff)}
 .knopf{display:inline-block;padding:10px 16px;border-radius:10px;background:#2545b0;color:#fff;font-weight:600;text-decoration:none}
-li{margin:8px 0}#berichte a:visited{color:light-dark(#8a8fa5,#767c96)}small{opacity:.7}
+li{margin:8px 0}summary{cursor:pointer}#berichte a:visited{color:light-dark(#8a8fa5,#767c96)}small{opacity:.7}
 </style></head><body>
 <h1>Spielplan aktualisieren</h1>
-<h2>Einmalig einrichten</h2>
-<p>Diesen Knopf in die Lesezeichenleiste ziehen. <small>Vor dem 16.12.2026, 9 Uhr eingerichtet? Dann bitte einmal ersetzen, das alte Lesezeichen kennt die LK-Listen noch nicht.</small></p>
-<p><a class="knopf" id="lz" href="#">An Spielplan übergeben</a></p>
 <h2>Nach einem Spieltag</h2>
-<ol>
-<li><a href="https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubMeetings?searchType=0&amp;searchTimeRange=13-18983&amp;selectedTeamId=WONoSelectionString&amp;club=26831&amp;searchMeetings=Suchen" target="_blank" rel="noopener">Begegnungen öffnen</a> und das Lesezeichen anklicken. <small>Der Link zeigt Winter 2026/2027; für eine andere Saison dort „Zeitraum“ umstellen und „Suchen“.</small> <small id="s-clubMeetings"></small></li>
-<li>Wer auch Tabellen will: unten die Mannschaft öffnen und das Lesezeichen anklicken.</li>
-<li>Fertig. Der Mac veröffentlicht von selbst und meldet „Spielplan aktualisiert“.</li>
-</ol>
-<h2>Spielberichte <small id="s-berichte"></small></h2>
-<p>Für Siege und Niederlagen in der Spielerstatistik. Jeden Bericht einmal öffnen und das Lesezeichen anklicken; bereits geöffnete sind grau. Übernommene verschwinden nach dem Neuladen dieser Seite.</p>
-<ul id="berichte"></ul>
+<p><a class="knopf" id="spieltag" href="https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubMeetings?searchType=0&amp;searchTimeRange=13-18983&amp;selectedTeamId=WONoSelectionString&amp;club=26831&amp;searchMeetings=Suchen" target="_blank" rel="noopener">Spieltag übernehmen</a></p>
+<p><b>Was passiert:</b> Auf liga.nu öffnen sich die Begegnungen. Klicke dort das Lesezeichen „An Spielplan übergeben“ an. Es übergibt Termine und Ergebnisse und öffnet den ersten fehlenden Spielbericht. Klicke es auf jeder neuen Seite wieder an, bis „Fertig“ erscheint. Den Rest macht der Mac.</p>
+<p><small id="s-clubMeetings"></small> <small id="s-berichte"></small><br><small>Der Knopf zeigt den Winter 2026/2027.</small></p>
+<details id="einzeln"><summary>Fehlende Berichte einzeln öffnen</summary><ul id="berichte"></ul></details>
 <h2>Leistungsklassen (LK)</h2>
 <p>Für Altersklassen und Aktive Spieler, so oft du frische Werte brauchst. Beide Seiten öffnen und jeweils das Lesezeichen anklicken:</p>
 <ul>
@@ -30,7 +23,13 @@ li{margin:8px 0}#berichte a:visited{color:light-dark(#8a8fa5,#767c96)}small{opac
 <h2>Mannschaften und Tabellen</h2>
 <p><a href="https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubTeams?club=26831" target="_blank" rel="noopener">Mannschaftsliste</a> <small id="s-clubTeams"></small><br><small>Nötig beim ersten Mal und zu Beginn jeder Saison.</small></p>
 <ul id="teams"></ul>
+<h2>Einmalig einrichten</h2>
+<p>Diesen Knopf in die Lesezeichenleiste ziehen. <small>Vor dem 16.12.2026, 10 Uhr eingerichtet? Dann bitte einmal ersetzen, das alte Lesezeichen blättert nicht weiter.</small></p>
+<p><a class="knopf" id="lz" href="#">An Spielplan übergeben</a></p>
 <script>
+// Zurück auf dieser Seite: Stand neu laden
+let weg = false;
+document.addEventListener('visibilitychange', () => { if (document.hidden) weg = true; else if (weg) location.reload(); });
 (async () => {
   const lz = document.getElementById('lz');
   lz.href = 'javascript:' + encodeURIComponent(await (await fetch('tools/lesezeichen.js', { cache: 'no-cache' })).text());
@@ -44,7 +43,10 @@ li{margin:8px 0}#berichte a:visited{color:light-dark(#8a8fa5,#767c96)}small{opac
   try { spiele = await (await fetch('aktuell/spiele.json', { cache: 'no-cache' })).json(); } catch (e) {}
   spiele = spiele.filter(s => s.bericht && /^\d+:\d+$/.test(s.ergebnis));
   const fehlt = spiele.filter(s => !seiten['meetingReport|' + new URL(s.bericht).searchParams.get('meeting')]).reverse();
-  document.getElementById('s-berichte').textContent = '(' + (fehlt.length ? fehlt.length + ' von ' + spiele.length + ' fehlen' : 'alle übernommen') + ')';
+  document.getElementById('s-berichte').textContent = '(Spielberichte: ' + (fehlt.length ? fehlt.length + ' von ' + spiele.length + ' fehlen' : 'alle ' + spiele.length + ' übernommen') + ')';
+  document.getElementById('einzeln').hidden = !fehlt.length;
+  // Schon übernommene Berichte mitgeben; was hinter # steht, sendet der Browser nicht an liga.nu
+  if (seiten.clubMeetings) document.getElementById('spieltag').href += '#fertig=' + Object.keys(seiten).filter(k => k.startsWith('meetingReport|')).map(k => k.split('|')[1]).join(',');
   fehlt.forEach(s => {
     const li = document.createElement('li'), l = document.createElement('a');
     l.href = s.bericht; l.target = '_blank'; l.rel = 'noopener';

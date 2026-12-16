@@ -1,17 +1,38 @@
 /* Lesezeichen „An Spielplan übergeben". Liest NUR die gerade geöffnete liga.nu-Seite,
    ruft nichts zusätzlich ab und legt sie als Datei in den Download-Ordner.
+   Über „Spieltag übernehmen" geöffnet, führt es durch die fehlenden Spielberichte: Jeder
+   Klick übergibt die offene Seite und blättert im selben Tab zur nächsten weiter.
    Die Spalte mit Namen und Telefonnummern der Mannschaftsführer bleibt draußen. */
 (function () {
   var typ = location.pathname.split('/').pop();
   var p = new URLSearchParams(location.search);
+  /* Noch offene Berichte (Adressen), nur für diesen Tab gemerkt */
+  var LISTE = 'spielplan-offen', offen = [], gesamt = 0, ohne = 0;
+  try { var g = JSON.parse(sessionStorage.getItem(LISTE)) || {}; offen = g.offen || []; gesamt = g.gesamt || 0; ohne = g.ohne || 0; } catch (e) {}
+  var nummer = function (url) { return new URL(url).searchParams.get('meeting'); };
+  var gefuehrt = typ === 'meetingReport' && offen.some(function (u) { return nummer(u) === p.get('meeting'); });
+  var merken = function () { sessionStorage.setItem(LISTE, JSON.stringify({ offen: offen, gesamt: gesamt, ohne: ohne })); };
+  var abhaken = function () { offen = offen.filter(function (u) { return nummer(u) !== p.get('meeting'); }); merken(); };
+  var fehler = function (text) {
+    if (!gefuehrt) { alert(text); return; }
+    if (!confirm(text + '\n\nDiesen Bericht überspringen? (Abbrechen, um die Seite neu zu laden und es noch einmal zu versuchen.)')) return;
+    ohne++; abhaken();
+    if (offen.length) location.href = offen[0]; else alert('Das war der letzte Bericht. Übersprungen: ' + ohne + '. Beim nächsten Mal wird er wieder angeboten.');
+  };
+  var hinweis = function (text) {
+    var alt = document.getElementById('spielplan-hinweis'); if (alt) alt.remove();
+    var d = document.createElement('div'); d.id = 'spielplan-hinweis'; d.textContent = text;
+    d.style.cssText = 'position:fixed;z-index:2147483647;top:20px;left:50%;transform:translateX(-50%);max-width:80%;padding:16px 24px;border-radius:12px;background:#2545b0;color:#fff;font:600 18px/1.4 -apple-system,sans-serif;white-space:pre-line;text-align:center;box-shadow:0 6px 30px rgba(0,0,0,.4)';
+    document.body.appendChild(d);
+  };
   var erlaubt = ['clubTeams', 'clubMeetings', 'groupPage', 'meetingReport', 'clubRankinglistLK'];
   if (!/(^|\.)liga\.nu$/.test(location.hostname) || erlaubt.indexOf(typ) < 0) {
     alert('Diese Seite kann der Spielplan nicht übernehmen.\nBitte Begegnungen, Mannschaften, eine Tabelle, die LK-Vereinsübersicht oder einen Spielbericht öffnen.');
     return;
   }
-  if (document.body.textContent.indexOf('Ochtrup') < 0) { alert('Auf dieser Seite kommt Ochtrup nicht vor.\nZeigt liga.nu eine Fehlermeldung, bitte neu laden.'); return; }
+  if (document.body.textContent.indexOf('Ochtrup') < 0) { fehler('Auf dieser Seite kommt Ochtrup nicht vor.\nZeigt liga.nu eine Fehlermeldung, bitte neu laden.'); return; }
   var tabellen = [].slice.call(document.querySelectorAll('table.result-set'));
-  if (!tabellen.length) { alert('Auf dieser Seite steht keine Tabelle.'); return; }
+  if (!tabellen.length) { fehler('Auf dieser Seite steht keine Tabelle.'); return; }
 
   var schluessel = typ;
   if (typ === 'groupPage') schluessel += '|' + p.get('championship') + '|' + p.get('group');
@@ -65,5 +86,24 @@
   a.href = URL.createObjectURL(new Blob([JSON.stringify(daten)], { type: 'application/json' }));
   a.download = 'spielplan-ochtrup_' + schluessel.replace(/[^\w]+/g, '-') + '_' + Date.now() + '.json';
   a.click();
-  alert('Übergeben: ' + (daten.spiele ? daten.spiele.length + ' Begegnungen' : document.title.replace(/\s+/g, ' ').trim()));
+
+  /* Weiter zum nächsten fehlenden Bericht. Welche schon übernommen sind, steht hinter # in
+     der Adresse (kommt von aktualisieren.html und wird nicht an liga.nu gesendet). */
+  var text1 = 'Übergeben: ' + (daten.spiele ? daten.spiele.length + ' Begegnungen' : document.title.replace(/\s+/g, ' ').trim());
+  var fertig = location.hash.match(/^#fertig=([\d,]*)$/);
+  if (typ === 'clubMeetings' && fertig) {
+    var da = fertig[1].split(',');
+    offen = daten.spiele.filter(function (s) { return s.bericht && /^\d+:\d+$/.test(s.ergebnis) && da.indexOf(nummer(s.bericht)) < 0; })
+      .map(function (s) { return s.bericht; });
+    gesamt = offen.length; ohne = 0; merken();
+    if (!gesamt) { hinweis(text1 + '\nFertig – es fehlt kein Spielbericht.'); return; }
+    text1 += gesamt === 1 ? '\n1 neuer Spielbericht, er öffnet sich …' : '\n' + gesamt + ' neue Spielberichte, der erste öffnet sich …';
+  } else if (gefuehrt) {
+    abhaken();
+    text1 = 'Bericht ' + (gesamt - offen.length) + ' von ' + gesamt + ' übergeben.';
+    if (!offen.length) { hinweis(text1 + '\nFertig' + (ohne ? ', übersprungen: ' + ohne + '. Beim nächsten Mal wieder dabei.' : ', alles übergeben. Du kannst den Tab schließen.')); return; }
+    text1 += '\nDer nächste öffnet sich …';
+  } else { hinweis(text1); return; }
+  hinweis(text1);
+  setTimeout(function () { location.href = offen[0]; }, 1500);   /* Download erst abschließen lassen */
 })();

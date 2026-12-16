@@ -2,6 +2,16 @@
 
 > Warum die Dinge so sind, wie sie sind. Neue Entscheidung? Oben anfügen, mit Datum.
 
+## 2026-12-16 — Geführter Spieltag statt Sammelabruf
+
+Ansgar wünschte sich einen Klick für alle fehlenden Spielberichte. Ein Knopf, der sie selbst
+lädt, wäre wieder der automatische Abruf, den liga.nu sperrt — deshalb nicht gebaut. Stattdessen
+führt das Lesezeichen durch: Jeder Klick übergibt die offene Seite und blättert zur nächsten.
+**Nicht zu einem Selbstläufer ausbauen.** Welche Berichte schon da sind, gibt `aktualisieren.html`
+hinter `#fertig=` mit (wird nicht an liga.nu gesendet). Fürs Dock gibt es ein kleines
+Startprogramm, das die Seite in Safari öffnet; keine Safari-Web-App, weil dort die
+Lesezeichenleiste fehlt und mehrere Vereins-Apps auf derselben Domain schon durcheinanderkamen.
+
 ## 2026-12-16 — Spielberichte automatisch veröffentlichen
 
 Ansgars Entscheidung, nach Hinweis auf die Folgen: Alle Spielberichte der eigenen
