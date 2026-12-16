@@ -57,6 +57,8 @@ def main():
 
     print('Vereinsseite …')
     verein = holen(CLUB_URL)
+    # Namen und Telefonnummern der Mannschaftsführer (2. Spalte) weglassen — das Repository ist öffentlich
+    verein = re.sub(r'(title="Mannschaftsportrait"[^>]*>[^<]*</a>\s*</td>\s*<td[^>]*>)[^<]*', r'\1&nbsp;', verein)
     (ziel / 'verein.html').write_text(verein, encoding='utf-8')
 
     gruppen = []
