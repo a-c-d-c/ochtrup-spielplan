@@ -1,5 +1,5 @@
 {
- "stand": "2026-12-16T08:02:26.724Z",
+ "stand": "2026-12-16T08:02:47.427Z",
  "seiten": {
   "clubMeetings": {
    "stand": "2026-12-16T05:14:37.381Z"
@@ -67,6 +67,10 @@
   "clubRankinglistLK|1": {
    "stand": "2026-12-16T08:02:26.724Z",
    "datei": "clubRankinglistLK-1.html"
+  },
+  "clubRankinglistLK|0": {
+   "stand": "2026-12-16T08:02:47.427Z",
+   "datei": "clubRankinglistLK-0.html"
   }
  }
 }
