@@ -1,5 +1,5 @@
 {
- "stand": "2026-12-16T08:30:35.639Z",
+ "stand": "2026-12-16T08:33:14.577Z",
  "seiten": {
   "clubMeetings": {
    "stand": "2026-12-16T08:03:37.589Z"
@@ -91,6 +91,78 @@
   "meetingReport|12940211": {
    "stand": "2026-12-16T08:30:35.639Z",
    "datei": "meetingReport-12940211.html"
+  },
+  "meetingReport|12940225": {
+   "stand": "2026-12-16T08:30:59.964Z",
+   "datei": "meetingReport-12940225.html"
+  },
+  "meetingReport|12939664": {
+   "stand": "2026-12-16T08:31:07.131Z",
+   "datei": "meetingReport-12939664.html"
+  },
+  "meetingReport|12940420": {
+   "stand": "2026-12-16T08:31:18.732Z",
+   "datei": "meetingReport-12940420.html"
+  },
+  "meetingReport|12932354": {
+   "stand": "2026-12-16T08:31:28.587Z",
+   "datei": "meetingReport-12932354.html"
+  },
+  "meetingReport|12932359": {
+   "stand": "2026-12-16T08:31:35.000Z",
+   "datei": "meetingReport-12932359.html"
+  },
+  "meetingReport|12932427": {
+   "stand": "2026-12-16T08:31:41.742Z",
+   "datei": "meetingReport-12932427.html"
+  },
+  "meetingReport|12939586": {
+   "stand": "2026-12-16T08:31:47.988Z",
+   "datei": "meetingReport-12939586.html"
+  },
+  "meetingReport|12940091": {
+   "stand": "2026-12-16T08:31:55.540Z",
+   "datei": "meetingReport-12940091.html"
+  },
+  "meetingReport|12940199": {
+   "stand": "2026-12-16T08:32:01.657Z",
+   "datei": "meetingReport-12940199.html"
+  },
+  "meetingReport|12932605": {
+   "stand": "2026-12-16T08:32:08.224Z",
+   "datei": "meetingReport-12932605.html"
+  },
+  "meetingReport|12932518": {
+   "stand": "2026-12-16T08:32:17.282Z",
+   "datei": "meetingReport-12932518.html"
+  },
+  "meetingReport|12932504": {
+   "stand": "2026-12-16T08:32:23.447Z",
+   "datei": "meetingReport-12932504.html"
+  },
+  "meetingReport|12932493": {
+   "stand": "2026-12-16T08:32:29.951Z",
+   "datei": "meetingReport-12932493.html"
+  },
+  "meetingReport|12932469": {
+   "stand": "2026-12-16T08:32:45.497Z",
+   "datei": "meetingReport-12932469.html"
+  },
+  "meetingReport|12939598": {
+   "stand": "2026-12-16T08:32:53.158Z",
+   "datei": "meetingReport-12939598.html"
+  },
+  "meetingReport|12932448": {
+   "stand": "2026-12-16T08:33:02.450Z",
+   "datei": "meetingReport-12932448.html"
+  },
+  "meetingReport|12932349": {
+   "stand": "2026-12-16T08:33:08.574Z",
+   "datei": "meetingReport-12932349.html"
+  },
+  "meetingReport|12932568": {
+   "stand": "2026-12-16T08:33:14.577Z",
+   "datei": "meetingReport-12932568.html"
   }
  }
 }
