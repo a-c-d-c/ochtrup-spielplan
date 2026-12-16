@@ -1203,6 +1203,13 @@ function mergeSpiele(matches, league, addMissing) {
   });
   return matches;
 }
+/* Seite weder eingefroren noch übergeben → direkt auf liga.nu öffnen. Muss beim Klick vor
+   jedem await aufgerufen werden, sonst blockiert der Browser das Fenster als Pop-up. */
+function openOnLigaNu(url) {
+  if (_archiveFiles[url] || _aktuell.seiten[aktuellKey(url)]) return false;
+  window.open(url, '_blank', 'noopener');
+  return true;
+}
 function ligaNuLink(url, text) {
   return `<a href="${esc(url)}" target="_blank" rel="noopener" style="color:inherit">${text}</a>`;
 }
@@ -2910,9 +2917,15 @@ function parseStandingsTable(html) {
   return null;
 }
 
+function openTableOnLigaNu(team) {
+  const league = LEAGUES.find(l => l.team === team);
+  return !!league && openOnLigaNu(league.url);
+}
+
 async function showTable(team) {
   const league = LEAGUES.find(l => l.team === team);
   if (!league) return;
+  if (openTableOnLigaNu(team)) return;
 
   document.getElementById('matches-container').style.display = 'none';
   document.getElementById('update-info').style.display = 'none';
@@ -2941,7 +2954,7 @@ async function showTable(team) {
   const table = parseStandingsTable(html);
   if (!table) {
     document.getElementById('detail-table-container').innerHTML =
-      '<div class="status-msg">Tabelle noch nicht übernommen.<br>' + ligaNuLink(league.url, 'Auf liga.nu ansehen') + '</div>';
+      '<div class="status-msg">Tabelle noch nicht verfügbar.<br>' + ligaNuLink(league.url, 'Auf liga.nu ansehen') + '</div>';
     return;
   }
 
@@ -3292,12 +3305,7 @@ let _groupMatchMap = {};
 const _navStack = [];
 
 async function showReport(team, reportUrl, matchObj) {
-  /* Bericht weder eingefroren noch übergeben → direkt auf liga.nu öffnen. Muss vor jedem
-     await stehen, sonst blockiert der Browser das Fenster als Pop-up. */
-  if (!_archiveFiles[reportUrl] && !_aktuell.seiten[aktuellKey(reportUrl)]) {
-    window.open(reportUrl, '_blank', 'noopener');
-    return;
-  }
+  if (openOnLigaNu(reportUrl)) return;
   _reportTeam = team;
   const fromDetail = document.getElementById('detail-view').style.display === 'block';
   if (fromDetail) {
@@ -3338,6 +3346,7 @@ function fitReportTeams() {
 }
 
 function showTableFromReport() {
+  if (openTableOnLigaNu(_reportTeam)) return;   // vor dem Ausblenden des Berichts
   _navStack.push(() => {
     document.getElementById('detail-view').style.display = 'none';
     document.getElementById('report-view').style.display = 'flex';
@@ -3347,6 +3356,7 @@ function showTableFromReport() {
 }
 
 function showTableFromInfo(team) {
+  if (openTableOnLigaNu(team)) return;
   _navStack.push(() => {
     document.getElementById('detail-view').style.display = 'none';
     document.getElementById('matches-container').style.display = 'none';
