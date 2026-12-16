@@ -2,6 +2,12 @@
 
 > Warum die Dinge so sind, wie sie sind. Neue Entscheidung? Oben anfügen, mit Datum.
 
+## 2026-12-16 — Veraltete Tabellen öffnen liga.nu
+
+Ist ein auf der übergebenen Gruppenseite noch offenes Spiel inzwischen vorbei (oder liegt
+sein Ergebnis schon in `spiele.json`), öffnet „Tabelle" die Seite auf liga.nu statt der
+alten Kopie. Tabellen müssen deshalb nicht jede Woche neu übergeben werden.
+
 ## 2026-12-16 — Automatik nach dem Lesezeichen
 
 Ansgars Entscheidung: Nach dem Klick auf das Lesezeichen veröffentlicht der Mac ohne

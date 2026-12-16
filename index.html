@@ -2247,7 +2247,7 @@ function parseLeague(html, league) {
   return mergeSpiele(matches, league, true);
 }
 
-function parseLeagueAll(html, league) {
+function parseLeagueAll(html, league, roh = false) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const matches = [];
   let lastDateStr = '';
@@ -2312,7 +2312,7 @@ function parseLeagueAll(html, league) {
       team: league.team, label: leagueDisplayLabel(league)
     });
   }
-  return mergeSpiele(matches, league, false);
+  return roh ? matches : mergeSpiele(matches, league, false);
 }
 
 /* ── Laden ─────────────────────────────────────────────────── */
@@ -2356,7 +2356,7 @@ async function loadAllData(forceRefresh = false) {
         leagueHtml[league.team] = cached;
         league.rank = extractClubRank(cached);
         const rankEl = document.getElementById('rank-' + league.team);
-        if (rankEl && league.rank) rankEl.textContent = 'Rang ' + league.rank;
+        if (rankEl && league.rank) rankEl.textContent = rankText(league);
         allMatches = [...allMatches, ...parseLeague(cached, league)].sort(byMatchTime);
       }
     }
@@ -2395,7 +2395,7 @@ async function loadAllData(forceRefresh = false) {
       leagueHtml[league.team] = html;
       league.rank = extractClubRank(html);
       const rankEl = document.getElementById('rank-' + league.team);
-      if (rankEl && league.rank) rankEl.textContent = 'Rang ' + league.rank;
+      if (rankEl && league.rank) rankEl.textContent = rankText(league);
       allMatches = allMatches.filter(m => m.team !== league.team);
       allMatches = [...allMatches, ...parseLeague(html, league)].sort(byMatchTime);
       mc.style.opacity = '1';
@@ -2413,7 +2413,7 @@ async function loadAllData(forceRefresh = false) {
         leagueHtml[league.team] = stale;
         league.rank = extractClubRank(stale);
         const rankEl = document.getElementById('rank-' + league.team);
-        if (rankEl && league.rank) rankEl.textContent = 'Rang ' + league.rank;
+        if (rankEl && league.rank) rankEl.textContent = rankText(league);
         allMatches = allMatches.filter(m => m.team !== league.team);
         allMatches = [...allMatches, ...parseLeague(stale, league)].sort(byMatchTime);
         mc.style.opacity = '1';
@@ -2508,7 +2508,7 @@ async function retryTeam(league) {
     league.rank = extractClubRank(html);
     league.fetchError = false;
     if (rankEl) {
-      rankEl.textContent = league.rank ? 'Rang ' + league.rank : '';
+      rankEl.textContent = rankText(league);
       rankEl.classList.remove('rank-error');
     }
     allMatches = allMatches.filter(m => m.team !== league.team);
@@ -2926,7 +2926,24 @@ function parseStandingsTable(html) {
 
 function openTableOnLigaNu(team) {
   const league = LEAGUES.find(l => l.team === team);
-  return !!league && openOnLigaNu(league.url);
+  if (!league) return false;
+  if (tabelleVeraltet(league)) { window.open(league.url, '_blank', 'noopener'); return true; }
+  return openOnLigaNu(league.url);
+}
+/* Übergebene Tabelle überholt? Ja, wenn ein dort noch offenes Spiel der Gruppe inzwischen
+   vorbei ist oder in spiele.json schon ein Ergebnis hat. Eingefrorene Saisons nie. */
+function tabelleVeraltet(league, jetzt = Date.now()) {
+  const html = leagueHtml[league.team];
+  if (!html || archiveFor(league.season)) return false;
+  return parseLeagueAll(html, league, true).some(m => m.result === 'offen' && (
+    matchDateTime(m.date, m.timeStr).getTime() + matchDurationMs(m) < jetzt ||
+    _spiele.some(s => s.saison === league.season && s.ergebnis !== 'offen' &&
+      (s.heimId === league.teamId || s.gastId === league.teamId) &&
+      s.heim === m.homeTeam && s.gast === m.awayTeam)));
+}
+function rankText(league) {
+  if (!league.rank) return '';
+  return tabelleVeraltet(league) ? 'Tabelle ↗' : 'Rang ' + league.rank;
 }
 
 async function showTable(team) {
