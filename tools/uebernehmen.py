@@ -24,6 +24,26 @@ def lesen(pfad, sonst):
 def schreiben(pfad, daten):
     pfad.write_text(json.dumps(daten, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
 
+def tag(s):
+    return s['datum'][6:] + s['datum'][3:5] + s['datum'][:2]
+
+def entfallene(spiele, neu, stand):
+    """Spiele, die es auf liga.nu nicht mehr gibt (gestrichen oder Heimrecht getauscht).
+
+    Nur wenn die Übergabe die Saison im Wesentlichen vollständig enthält — sonst ließe ein
+    Filter (eine Mannschaft, nur Heimspiele, kurzer Zeitraum) gültige Spiele verschwinden.
+    Zeichen dafür: mindestens 80 % der bekannten Spiele, und kein gespieltes fehlt."""
+    weg = []
+    for saison in {s['saison'] for s in neu}:
+        da  = {(s['heimId'], s['gastId']): s for s in neu if s['saison'] == saison}
+        alt = [s for s in spiele.values() if s['saison'] == saison and s['ergebnis'] != 'zurückgezogen']
+        fehlt = [s for s in alt if (s['heimId'], s['gastId']) not in da]
+        if len(da) < 0.8 * len(alt) or any(s['ergebnis'] != 'offen' for s in fehlt):
+            continue
+        von, bis = min(map(tag, da.values())), max(map(tag, da.values()))
+        weg += [s for s in fehlt if von <= tag(s) <= bis and s['stand'] < stand]
+    return weg
+
 def main():
     ohne_berichte = '--ohne-berichte' in sys.argv
     ordner  = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -59,6 +79,11 @@ def main():
         key = d['schluessel']
         alt = index['seiten'].get(key, {})
         if key == 'clubMeetings':
+            # Als „zurückgezogen" merken statt löschen: Die App blendet solche Spiele aus,
+            # auch wenn sie auf einer älteren Gruppenseite noch stehen
+            for s in entfallene(spiele, d['spiele'], stand):
+                s.update(ergebnis='zurückgezogen', stand=stand)
+                print(f'  – entfallen: {s["datum"]} {s["heim"]} – {s["gast"]}')
             # Ein Zeitraum ersetzt nur seine eigenen Spiele, der Rest bleibt stehen
             for s in d['spiele']:
                 k = (s['saison'], s['heimId'], s['gastId'])

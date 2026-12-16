@@ -2,6 +2,12 @@
 
 > Warum die Dinge so sind, wie sie sind. Neue Entscheidung? Oben anfügen, mit Datum.
 
+## 2026-12-16 — Entfallene Spiele ausblenden
+
+Fehlt ein offenes Spiel in einer (nahezu) vollständigen Übergabe der Saison, gilt es als
+entfallen, etwa nach Heimrechttausch. Teil-Übergaben entfernen nie etwas. Fällt genau das
+letzte Spiel der Saison ersatzlos weg, bleibt es stehen — der Zeitraum ist nicht bekannt.
+
 ## 2026-12-16 — Veraltete Tabellen öffnen liga.nu
 
 Ist ein auf der übergebenen Gruppenseite noch offenes Spiel inzwischen vorbei (oder liegt
