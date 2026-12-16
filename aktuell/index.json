@@ -1,5 +1,5 @@
 {
- "stand": "2026-12-16T08:26:28.807Z",
+ "stand": "2026-12-16T08:30:35.639Z",
  "seiten": {
   "clubMeetings": {
    "stand": "2026-12-16T08:03:37.589Z"
@@ -75,6 +75,22 @@
   "meetingReport|12932481": {
    "stand": "2026-12-16T08:26:28.807Z",
    "datei": "meetingReport-12932481.html"
+  },
+  "meetingReport|12939965": {
+   "stand": "2026-12-16T08:30:16.520Z",
+   "datei": "meetingReport-12939965.html"
+  },
+  "meetingReport|12939640": {
+   "stand": "2026-12-16T08:30:23.805Z",
+   "datei": "meetingReport-12939640.html"
+  },
+  "meetingReport|12939608": {
+   "stand": "2026-12-16T08:30:29.897Z",
+   "datei": "meetingReport-12939608.html"
+  },
+  "meetingReport|12940211": {
+   "stand": "2026-12-16T08:30:35.639Z",
+   "datei": "meetingReport-12940211.html"
   }
  }
 }
