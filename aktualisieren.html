@@ -10,7 +10,7 @@ li{margin:8px 0}small{opacity:.7}
 </style></head><body>
 <h1>Spielplan aktualisieren</h1>
 <h2>Einmalig einrichten</h2>
-<p>Diesen Knopf in die Lesezeichenleiste ziehen:</p>
+<p>Diesen Knopf in die Lesezeichenleiste ziehen. <small>Vor dem 16.12.2026, 9 Uhr eingerichtet? Dann bitte einmal ersetzen, das alte Lesezeichen kennt die LK-Listen noch nicht.</small></p>
 <p><a class="knopf" id="lz" href="#">An Spielplan übergeben</a></p>
 <h2>Nach einem Spieltag</h2>
 <ol>
@@ -18,6 +18,12 @@ li{margin:8px 0}small{opacity:.7}
 <li>Wer auch Tabellen will: unten die Mannschaft öffnen und das Lesezeichen anklicken.</li>
 <li>Fertig. Der Mac veröffentlicht von selbst und meldet „Spielplan aktualisiert“. <small>Spielberichte enthalten Spielernamen und gehen nur über „Spielplan aktualisieren.command“ online.</small></li>
 </ol>
+<h2>Leistungsklassen (LK)</h2>
+<p>Für Altersklassen und Aktive Spieler, so oft du frische Werte brauchst. Beide Seiten öffnen und jeweils das Lesezeichen anklicken:</p>
+<ul>
+<li><a href="https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubRankinglistLK?federation=WTV&amp;club=2015325&amp;gender=1" target="_blank" rel="noopener">LK Herren und Junioren</a> <small id="s-lk1"></small></li>
+<li><a href="https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubRankinglistLK?federation=WTV&amp;club=2015325&amp;gender=0" target="_blank" rel="noopener">LK Damen und Juniorinnen</a> <small id="s-lk0"></small></li>
+</ul>
 <h2>Mannschaften und Tabellen</h2>
 <p><a href="https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubTeams?club=26831" target="_blank" rel="noopener">Mannschaftsliste</a> <small id="s-clubTeams"></small><br><small>Nötig beim ersten Mal und zu Beginn jeder Saison.</small></p>
 <ul id="teams"></ul>
@@ -30,6 +36,7 @@ li{margin:8px 0}small{opacity:.7}
   try { seiten = (await (await fetch('aktuell/index.json', { cache: 'no-cache' })).json()).seiten; } catch (e) {}
   const stand = k => seiten[k] ? 'Stand ' + new Date(seiten[k].stand).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : 'noch nicht übernommen';
   ['clubMeetings', 'clubTeams'].forEach(k => document.getElementById('s-' + k).textContent = '(' + stand(k) + ')');
+  ['1', '0'].forEach(g => document.getElementById('s-lk' + g).textContent = '(' + stand('clubRankinglistLK|' + g) + ')');
   if (!seiten.clubTeams) return;
   const doc = new DOMParser().parseFromString(await (await fetch('aktuell/' + seiten.clubTeams.datei, { cache: 'no-cache' })).text(), 'text/html');
   doc.querySelectorAll('a[href*="groupPage"]').forEach(a => {

@@ -4,9 +4,9 @@
 (function () {
   var typ = location.pathname.split('/').pop();
   var p = new URLSearchParams(location.search);
-  var erlaubt = ['clubTeams', 'clubMeetings', 'groupPage', 'meetingReport'];
+  var erlaubt = ['clubTeams', 'clubMeetings', 'groupPage', 'meetingReport', 'clubRankinglistLK'];
   if (!/(^|\.)liga\.nu$/.test(location.hostname) || erlaubt.indexOf(typ) < 0) {
-    alert('Diese Seite kann der Spielplan nicht übernehmen.\nBitte Begegnungen, Mannschaften, eine Tabelle oder einen Spielbericht öffnen.');
+    alert('Diese Seite kann der Spielplan nicht übernehmen.\nBitte Begegnungen, Mannschaften, eine Tabelle, die LK-Vereinsübersicht oder einen Spielbericht öffnen.');
     return;
   }
   if (document.body.textContent.indexOf('Ochtrup') < 0) { alert('Auf dieser Seite kommt Ochtrup nicht vor.\nZeigt liga.nu eine Fehlermeldung, bitte neu laden.'); return; }
@@ -16,6 +16,13 @@
   var schluessel = typ;
   if (typ === 'groupPage') schluessel += '|' + p.get('championship') + '|' + p.get('group');
   if (typ === 'meetingReport') schluessel += '|' + p.get('meeting');
+  if (typ === 'clubRankinglistLK') {
+    if (!/^[01]$/.test(p.get('gender') || '') || p.get('club') !== '2015325') {
+      alert('Bitte die LK-Liste über die Seite „Spielplan aktualisieren" öffnen, damit Herren und Damen richtig zugeordnet werden.');
+      return;
+    }
+    schluessel += '|' + p.get('gender');
+  }
   var daten = { format: 1, schluessel: schluessel, stand: new Date().toISOString() };
   var text = function (z) { return z ? z.textContent.replace(/\s+/g, ' ').trim() : ''; };
 

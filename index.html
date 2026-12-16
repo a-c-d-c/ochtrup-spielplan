@@ -140,6 +140,7 @@
   .season-row:empty { display: none; }
   .header-sub-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 6px; }
   .header-sub-row p { margin-top: 0; }
+  .ak-stichtag { display: block; font-size: 0.68rem; opacity: 0.65; white-space: nowrap; }
   .btn-season.btn-tennisde { flex: 0 0 auto; padding: 7px 12px; text-decoration: none; }
   .btn-season {
     background: transparent;
@@ -1163,7 +1164,7 @@ async function loadArchives() {
       const clubHtml = await (await fetch(dir + '/' + idx.verein)).text();
       const files    = {};
       Object.keys(idx.dateien).forEach(u => { files[u] = dir + '/' + idx.dateien[u]; });
-      _archives.push({ season: idx.saison, dir, clubHtml, files });
+      _archives.push({ season: idx.saison, erstellt: idx.erstellt, dir, clubHtml, files });
     } catch(e) { console.warn('Archiv nicht ladbar:', dir, e.message); }
   }
 }
@@ -1188,6 +1189,7 @@ function aktuellKey(url) {
   const u = new URL(url), typ = u.pathname.split('/').pop();
   if (typ === 'groupPage')     return typ + '|' + u.searchParams.get('championship') + '|' + u.searchParams.get('group');
   if (typ === 'meetingReport') return typ + '|' + u.searchParams.get('meeting');
+  if (typ === 'clubRankinglistLK') return typ + '|' + u.searchParams.get('gender');
   return typ;
 }
 /* Begegnungen aus spiele.json über die der Gruppenseite legen; der neuere Stand gilt */
@@ -3121,7 +3123,7 @@ function renderAktiveSpieler() {
     + `<input type="search" id="aktiv-search" class="aktiv-search" placeholder="Name suchen …" autocomplete="off" value="${esc(_aktivQ).replace(/"/g, '&quot;')}" oninput="_aktivQ = this.value; renderAktivList()">`
     + '<div class="inaktiv-row"><button class="btn btn-filter" id="aktiv-nur" onclick="toggleNurInaktiv()">Nur inaktive</button>'
     + '<button class="btn btn-filter" id="aktiv-reset" onclick="alleAktivieren()">Alle aktivieren</button></div>'
-    + '<div class="inaktiv-hint">Antippen schaltet zwischen aktiv und inaktiv um. Inaktive Spieler fehlen in der Spielerstatistik und bei den Altersklassen.</div>'
+    + '<div class="inaktiv-hint">Antippen schaltet zwischen aktiv und inaktiv um. Inaktive Spieler fehlen in der Spielerstatistik und bei den Altersklassen.</div>' + lkStandHtml()
     + '<div id="aktiv-list"></div>';
   renderAktivList();
 }
@@ -3269,14 +3271,16 @@ function renderAltersklassen() {
   let nr = 0;
   for (const { p, c } of rows) {
     const lk = p.lk && p.lk !== '–' ? _fmtLK(p.lk) : '–';
-    body += '<tr><td class="ak-nr">' + (++nr) + '</td><td>' + _nameLink(p, esc(p.name)) + '</td><td>' + esc(lk) + '</td><td>' + esc(String(p.year))
+    body += '<tr><td class="ak-nr">' + (++nr) + '</td><td>' + _nameLink(p, esc(p.name)) + '</td><td>' + esc(lk)
+      + (p.stichtag ? '<small class="ak-stichtag">' + esc(p.stichtag.datum + ' ' + _fmtLK(p.stichtag.lk)) + '</small>' : '') + '</td><td>' + esc(String(p.year))
       + '</td><td class="ak-tag ak-' + c.cat + '">' + esc(c.abbr) + '</td>' + (mixed ? '<td>' + c.g + '</td>' : '') + '</tr>';
   }
   const title = sel.map(c => c.abbr + (mixed && c.cat === 'jugend' ? ' ' + c.g : '')).join(' + ');
   box.innerHTML = h + '<div class="jahrgang-box ak-box"><div class="jahrgang-box-title">' + esc(title)
     + ' <span class="ak-box-count">' + rows.length + ' Spieler</span></div>'
     + (rows.length ? '<table class="ak-table">' + head + '<tbody>' + body + '</tbody></table>' : '<div class="status-msg">Keine Spieler.</div>')
-    + _inaktivNote(hidden) + '</div>';
+    + _inaktivNote(hidden) + lkStandHtml()
+    + (rows.some(r => r.p.stichtag) ? '<div class="inaktiv-hint">Klein unter der LK: Wert am letzten Stichtag.</div>' : '') + '</div>';
 }
 
 async function toggleAltersklasse(id) {
@@ -3702,6 +3706,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 
 /* ── Statistik ─────────────────────────────────────────────── */
 let _statistikData = null;
+let _statistikOhneBilanz = false;   // kein einziger Spielbericht vorhanden (laufende Saison)
 let _statistikSort = { col: 'gesamt', dir: -1 };
 let _statistikGenders = new Set(['m', 'w']);
 
@@ -3720,6 +3725,17 @@ function _guessGenderByName(fullName) {
   return '';
 }
 
+/* LK-Vereinsübersicht (gender 1 = Herren, 0 = Damen, jeweils mit Jugend) */
+const LK_BASE = 'https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubRankinglistLK?federation=WTV&club=2015325';
+/* Zeile „Stand der LK" mit Links zur tagesaktuellen Liste auf liga.nu */
+function lkStandHtml() {
+  const a = archiveFor(SEASON_KEY);
+  const staende = a ? [a.erstellt] : ['1', '0'].map(g => (_aktuell.seiten['clubRankinglistLK|' + g] || {}).stand);
+  const da = staende.filter(Boolean).sort();
+  const text = da.length ? 'LK-Stand: ' + new Date(da[0]).toLocaleDateString('de-DE') : 'LK noch nicht übernommen';
+  return `<div class="inaktiv-hint">${text} · Tagesaktuell auf liga.nu: ${ligaNuLink(LK_BASE + '&gender=1', 'Herren')}, ${ligaNuLink(LK_BASE + '&gender=0', 'Damen')}</div>`;
+}
+
 async function loadStatistik() {
   const container = document.getElementById('statistik-container');
   if (!container) return;
@@ -3728,8 +3744,6 @@ async function loadStatistik() {
   container.innerHTML = '<div class="loading-row"><div class="spinner"></div>Daten werden geladen …</div>';
 
   try {
-    const LK_BASE = 'https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubRankinglistLK?federation=WTV&club=2015325';
-
     // Vereinsseite holen → alle Mannschafts-Kader (teamPortrait); eingefrorene Saison: Schnappschuss
     const archive  = archiveFor(SEASON_KEY);
     const clubHtml = archive ? archive.clubHtml : await fetchURL(CLUB_TEAMS_URL).catch(() => '');
@@ -3750,7 +3764,7 @@ async function loadStatistik() {
 
     // Aktueller LK + Geschlecht aus der LK-Vereinsübersicht (clubRankinglistLK): Name → {gender, lk}
     const lkInfo = {};
-    const addLK = (html, g) => { const map = parseLKList(html, g); Object.keys(map).forEach(k => lkInfo[k] = { gender: g, lk: map[k].lk, name: map[k].name, year: map[k].year, profil: map[k].profil }); };
+    const addLK = (html, g) => { const map = parseLKList(html, g); Object.keys(map).forEach(k => lkInfo[k] = { gender: g, lk: map[k].lk, name: map[k].name, year: map[k].year, profil: map[k].profil, stichtag: map[k].stichtag }); };
     addLK(lkHerren, 'm');
     addLK(lkDamen,  'w');
 
@@ -3773,6 +3787,7 @@ async function loadStatistik() {
       const key   = _normName(p.name);
       const info  = lkInfo[key];
       if (info && info.lk && info.lk !== '–') p.lk = info.lk; // aktuellen LK übernehmen (statt Melde-LK aus teamPortrait)
+      p.stichtag = info && info.stichtag;
       p.profil = (info && info.profil) || p.profil || ''; // tennis.de-Spielerprofil (LK-Liste, sonst Kader)
       const teamG = p.teamGenders.size === 1 ? [...p.teamGenders][0] : '';
       p.realGender = (info && info.gender) || teamG || _guessGenderByName(p.name) || '';
@@ -3789,11 +3804,12 @@ async function loadStatistik() {
       if (reportHtml[i]) parseReportStats(reportHtml[i], reportMatches[i], playerMap);
     }
 
+    _statistikOhneBilanz = !reportHtml.some(Boolean);
     _statistikData = Object.values(playerMap);
 
     if (!_statistikData.length) {
       /* liga.nu veröffentlicht die gemeldeten Spieler erst nach Abschluss der Meldephase */
-      container.innerHTML = '<div class="status-msg">Für diese Saison liegen keine Mannschaftsmeldungen vor.</div>';
+      container.innerHTML = '<div class="status-msg">Für diese Saison liegen noch keine Spielerdaten vor.</div>' + lkStandHtml();
       container.dataset.loaded = '';
       return;
     }
@@ -3877,7 +3893,10 @@ function parseLKList(html, gender) {
     // liga.nu verlinkt jedes Spielerprofil auf tennis.de (…/spielerprofil.html#id=WF12345) — nur die ID übernehmen
     const profA  = cells[3].querySelector('a[href*="tennis.de/spielen/spielerprofil"]');
     const profil = ((profA && profA.getAttribute('href')) || '').match(/#id=([A-Za-z0-9]+)$/);
-    if (name) map[_normName(name)] = { name, year, lk, gender, profil: profil ? profil[1] : '', einzelWins: 0, einzelLosses: 0, doppelWins: 0, doppelLosses: 0 };
+    // Letzte Spalte: LK zu den letzten Stichtagen, jüngster zuerst („02.12.2026: LK9,8 …")
+    const st = cells[cells.length - 1].textContent.match(/(\d{2}\.\d{2}\.)\d{4}:\s*LK(\d{1,2}(?:[.,]\d)?)/);
+    const stichtag = st ? { datum: st[1], lk: st[2].replace(',', '.') } : null;
+    if (name) map[_normName(name)] = { name, year, lk, gender, stichtag, profil: profil ? profil[1] : '', einzelWins: 0, einzelLosses: 0, doppelWins: 0, doppelLosses: 0 };
   });
   return map;
 }
@@ -4027,7 +4046,8 @@ function renderStatistikTable(container) {
 
   const genderBtn = (g, label) => `<button class="btn btn-filter${_statistikGenders.has(g) ? ' on' : ''}" onclick="toggleStatistikGender('${g}')">${label}</button>`;
 
-  let html = `<div class="stat-gender-row">${genderBtn('m', 'Herren')}${genderBtn('w', 'Damen')}</div>` + _inaktivNote(hidden);
+  let html = `<div class="stat-gender-row">${genderBtn('m', 'Herren')}${genderBtn('w', 'Damen')}</div>` + _inaktivNote(hidden) + lkStandHtml()
+    + (_statistikOhneBilanz ? '<div class="inaktiv-hint">Siege und Niederlagen fehlen in dieser Saison, weil keine Spielberichte übernommen wurden.</div>' : '');
 
   if (!data.length) {
     html += '<div class="status-msg">' + (_statistikGenders.size ? 'Keine Spieler in dieser Liste.' : 'Bitte Herren und/oder Damen auswählen.') + '</div>';

@@ -2,6 +2,14 @@
 
 > Warum die Dinge so sind, wie sie sind. Neue Entscheidung? Oben anfügen, mit Datum.
 
+## 2026-12-16 — LK-Listen offen übernehmen
+
+Ansgars Entscheidung, nach Abwägung gegen eine passwortgeschützte Fassung: Die zwei
+LK-Vereinsübersichten (Name, Jahrgang, LK, auch Jugendliche) werden per Lesezeichen übergeben
+und liegen lesbar unter `aktuell/`. Gebraucht werden sie für die Altersklassen, um neue
+Mannschaften zu bilden. Mannschaftskader werden nicht übernommen, Spielberichte nie
+automatisch; die Spielerstatistik zeigt die laufende Saison deshalb ohne Bilanz.
+
 ## 2026-12-16 — Entfallene Spiele ausblenden
 
 Fehlt ein offenes Spiel in einer (nahezu) vollständigen Übergabe der Saison, gilt es als

@@ -15,7 +15,7 @@ from pathlib import Path
 WURZEL  = Path(__file__).resolve().parent.parent
 ZIEL    = WURZEL / 'aktuell'
 ABLAGE  = WURZEL / '.uebernommen'
-ERLAUBT = re.compile(r'^(clubTeams|clubMeetings|groupPage\|MS [\w /]+\|\d+|meetingReport\|\d+)$')
+ERLAUBT = re.compile(r'^(clubTeams|clubMeetings|clubRankinglistLK\|[01]|groupPage\|MS [\w /]+\|\d+|meetingReport\|\d+)$')
 TELEFON = re.compile(r'\(?(?<![\d.:=/])(?:0|\+49)[1-9]\d{1,4}[) /-]*\d[\d /-]{4,}\d')
 
 def lesen(pfad, sonst):
@@ -63,6 +63,8 @@ def main():
                 raise ValueError('enthält möglicherweise eine Telefonnummer')
             if d['schluessel'] == 'clubTeams' and 'groupPage' not in d['html']:
                 raise ValueError('enthält keine Mannschaften')
+            if d['schluessel'].startswith('clubRankinglistLK') and len(re.findall(r'>\s*LK\d', d['html'])) < 20:
+                raise ValueError('enthält kaum LK-Einträge')
             neu.append((d['stand'], pfad, d))
         except (ValueError, KeyError, TypeError) as e:
             print(f'  ! abgewiesen: {pfad.name} – {e}')
