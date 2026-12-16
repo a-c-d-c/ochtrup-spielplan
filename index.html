@@ -3292,6 +3292,12 @@ let _groupMatchMap = {};
 const _navStack = [];
 
 async function showReport(team, reportUrl, matchObj) {
+  /* Bericht weder eingefroren noch übergeben → direkt auf liga.nu öffnen. Muss vor jedem
+     await stehen, sonst blockiert der Browser das Fenster als Pop-up. */
+  if (!_archiveFiles[reportUrl] && !_aktuell.seiten[aktuellKey(reportUrl)]) {
+    window.open(reportUrl, '_blank', 'noopener');
+    return;
+  }
   _reportTeam = team;
   const fromDetail = document.getElementById('detail-view').style.display === 'block';
   if (fromDetail) {
@@ -3317,7 +3323,7 @@ async function showReport(team, reportUrl, matchObj) {
     fitReportTeams();
   } catch(e) {
     document.getElementById('report-content').innerHTML =
-      '<div class="status-msg">Spielbericht noch nicht übernommen.<br>' + ligaNuLink(reportUrl, 'Auf liga.nu ansehen') + '</div>';
+      '<div class="status-msg">Spielbericht konnte nicht geladen werden.<br>' + ligaNuLink(reportUrl, 'Auf liga.nu ansehen') + '</div>';
   }
 }
 
