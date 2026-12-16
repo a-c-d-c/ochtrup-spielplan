@@ -11,24 +11,35 @@ melde() { echo "$(date '+%d.%m.%Y %H:%M:%S') $1"; osascript -e 'on run a' -e 'di
 
 if ! ls "$EINGANG" >/dev/null 2>&1; then melde "Kein Zugriff auf den Download-Ordner."; exit 1; fi
 setopt null_glob
-[[ -n $(find "$EINGANG" -maxdepth 1 -name 'spielplan-ochtrup_meetingReport*.json' -mmin -1 2>/dev/null) ]] &&
-  melde "Spielbericht liegt bereit. Er enthält Spielernamen und geht nur über „Spielplan aktualisieren.command“ online."
-dateien=("$EINGANG"/spielplan-ochtrup_(club|group)*.json)
-(( ${#dateien} )) || exit 0
-sleep 4     # falls kurz nacheinander mehrere Seiten übergeben werden
+warten() { dateien=("$EINGANG"/spielplan-ochtrup_*.json); (( ${#dateien} )); }
 
-ausgabe=$(python3 tools/uebernehmen.py --ohne-berichte "$EINGANG" 2>&1); code=$?
-echo "$ausgabe"
-[[ $ausgabe == *abgewiesen:* ]] && melde "Eine Datei wurde abgewiesen und nicht veröffentlicht. Bitte Claude fragen."
-(( code )) && { [[ $ausgabe == *Traceback* ]] && melde "Übernahme fehlgeschlagen. Bitte Claude fragen."; exit 0; }
+verarbeiten() {
+  ausgabe=$(python3 tools/uebernehmen.py "$EINGANG" 2>&1); code=$?
+  echo "$ausgabe"
+  [[ $ausgabe == *abgewiesen:* ]] && melde "Eine Datei wurde abgewiesen und nicht veröffentlicht. Bitte Claude fragen."
+  [[ $ausgabe == *Traceback* ]] && { melde "Übernahme fehlgeschlagen. Bitte Claude fragen."; return 1; }
+  (( code )) && return 0
 
-[[ $(git branch --show-current) == main ]] || { melde "Daten übernommen, aber nicht veröffentlicht (anderer Git-Zweig)."; exit 1; }
-git add aktuell && git diff --cached --quiet -- aktuell || git commit -q -m "Spieldaten aktualisiert" -- aktuell
-git fetch -q || { melde "Daten übernommen, aber GitHub ist nicht erreichbar."; exit 1; }
-# Liegen fremde, unveröffentlichte Commits vor, gehen sie nicht ungefragt mit
-if git log --format= --name-only origin/main..HEAD | grep -v '^aktuell/' | grep -q .; then
-  melde "Daten übernommen, aber nicht veröffentlicht: Es gibt noch nicht freigegebene Änderungen."; exit 1
-fi
-[[ -z $(git log --oneline origin/main..HEAD) ]] && { melde "Keine Änderungen gegenüber dem veröffentlichten Stand."; exit 0; }
-if git pull -q --rebase --autostash && git push -q; then melde "Spielplan aktualisiert. In ein bis zwei Minuten für alle sichtbar."
-else melde "Daten übernommen, aber das Hochladen ist fehlgeschlagen."; exit 1; fi
+  [[ $(git branch --show-current) == main ]] || { melde "Daten übernommen, aber nicht veröffentlicht (anderer Git-Zweig)."; return 1; }
+  git add aktuell && git diff --cached --quiet -- aktuell || git commit -q -m "Spieldaten aktualisiert" -- aktuell
+  git fetch -q || { melde "Daten übernommen, aber GitHub ist nicht erreichbar."; return 1; }
+  # Liegen fremde, unveröffentlichte Commits vor, gehen sie nicht ungefragt mit
+  if git log --format= --name-only origin/main..HEAD | grep -v '^aktuell/' | grep -q .; then
+    melde "Daten übernommen, aber nicht veröffentlicht: Es gibt noch nicht freigegebene Änderungen."; return 1
+  fi
+  [[ -z $(git log --oneline origin/main..HEAD) ]] && { melde "Keine Änderungen gegenüber dem veröffentlichten Stand."; return 0; }
+  if git pull -q --rebase --autostash && git push -q; then melde "Spielplan aktualisiert. In ein bis zwei Minuten für alle sichtbar."
+  else melde "Daten übernommen, aber das Hochladen ist fehlgeschlagen."; return 1; fi
+  return 0
+}
+
+# Werden mehrere Seiten nacheinander übergeben, erst sammeln (20 s Ruhe, höchstens 5 min).
+# Danach erneut nachsehen: Was während des Hochladens ankommt, löst keinen neuen Start aus.
+while warten; do
+  sleep 4
+  for i in {1..60}; do
+    [[ -n $(find "$EINGANG" -maxdepth 1 -name 'spielplan-ochtrup_*.json' -mtime -20s 2>/dev/null) ]] || break
+    sleep 5
+  done
+  verarbeiten || exit 1
+done

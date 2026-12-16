@@ -2,13 +2,20 @@
 
 > Warum die Dinge so sind, wie sie sind. Neue Entscheidung? Oben anfügen, mit Datum.
 
+## 2026-12-16 — Spielberichte automatisch veröffentlichen
+
+Ansgars Entscheidung, nach Hinweis auf die Folgen: Alle Spielberichte der eigenen
+Mannschaften, auch die der Jugend, werden übergeben und wie die übrigen Daten ohne Rückfrage
+veröffentlicht. Damit stehen Namen und Einzelergebnisse beider Vereine offen im Repository.
+Gebraucht werden sie für die Bilanzen der Spielerstatistik und die lesbare Anzeige in der App.
+Ersetzt die frühere Regel „Spielberichte nie automatisch". `aktualisieren.html` listet die fehlenden.
+
 ## 2026-12-16 — LK-Listen offen übernehmen
 
 Ansgars Entscheidung, nach Abwägung gegen eine passwortgeschützte Fassung: Die zwei
 LK-Vereinsübersichten (Name, Jahrgang, LK, auch Jugendliche) werden per Lesezeichen übergeben
 und liegen lesbar unter `aktuell/`. Gebraucht werden sie für die Altersklassen, um neue
-Mannschaften zu bilden. Mannschaftskader werden nicht übernommen, Spielberichte nie
-automatisch; die Spielerstatistik zeigt die laufende Saison deshalb ohne Bilanz.
+Mannschaften zu bilden. Mannschaftskader werden nicht übernommen.
 
 ## 2026-12-16 — Entfallene Spiele ausblenden
 
@@ -29,7 +36,7 @@ Rückfrage. Ein LaunchAgent (`com.ansgar.spielplan-ochtrup`) beobachtet den Down
 und startet `tools/automatik.sh`. Protokoll: `~/Library/Logs/spielplan-ochtrup.log`.
 
 **Grenzen, bewusst so:** Nur `aktuell/` geht online; liegen andere unveröffentlichte Commits
-vor, wird nichts hochgeladen. Spielberichte (Namen, auch von Jugendlichen) nie automatisch.
+vor, wird nichts hochgeladen.
 Die liga.nu-Seite öffnet weiterhin Ansgar selbst — kein zeitgesteuerter Browser, das wäre
 wieder ein automatischer Abruf.
 

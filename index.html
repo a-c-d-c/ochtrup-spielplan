@@ -3706,7 +3706,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 
 /* ── Statistik ─────────────────────────────────────────────── */
 let _statistikData = null;
-let _statistikOhneBilanz = false;   // kein einziger Spielbericht vorhanden (laufende Saison)
+let _statistikBerichte = { da: 0, alle: 0 };   // ausgewertete von gespielten Begegnungen
 let _statistikSort = { col: 'gesamt', dir: -1 };
 let _statistikGenders = new Set(['m', 'w']);
 
@@ -3804,7 +3804,7 @@ async function loadStatistik() {
       if (reportHtml[i]) parseReportStats(reportHtml[i], reportMatches[i], playerMap);
     }
 
-    _statistikOhneBilanz = !reportHtml.some(Boolean);
+    _statistikBerichte = { da: reportHtml.filter(Boolean).length, alle: reportHtml.length };
     _statistikData = Object.values(playerMap);
 
     if (!_statistikData.length) {
@@ -4047,7 +4047,7 @@ function renderStatistikTable(container) {
   const genderBtn = (g, label) => `<button class="btn btn-filter${_statistikGenders.has(g) ? ' on' : ''}" onclick="toggleStatistikGender('${g}')">${label}</button>`;
 
   let html = `<div class="stat-gender-row">${genderBtn('m', 'Herren')}${genderBtn('w', 'Damen')}</div>` + _inaktivNote(hidden) + lkStandHtml()
-    + (_statistikOhneBilanz ? '<div class="inaktiv-hint">Siege und Niederlagen fehlen in dieser Saison, weil keine Spielberichte übernommen wurden.</div>' : '');
+    + (_statistikBerichte.da < _statistikBerichte.alle ? `<div class="inaktiv-hint">Siege und Niederlagen aus ${_statistikBerichte.da} von ${_statistikBerichte.alle} Spielberichten, die übrigen sind noch nicht übernommen.</div>` : '');
 
   if (!data.length) {
     html += '<div class="status-msg">' + (_statistikGenders.size ? 'Keine Spieler in dieser Liste.' : 'Bitte Herren und/oder Damen auswählen.') + '</div>';

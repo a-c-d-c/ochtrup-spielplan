@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
 """Übernimmt die vom Lesezeichen abgelegten Dateien nach aktuell/.
 
-    python3 tools/uebernehmen.py [--ohne-berichte] [Eingangsordner]      (sonst ~/Downloads)
-
---ohne-berichte (so ruft die Automatik auf): Spielberichte bleiben liegen. Sie enthalten
-Spielernamen, auch von Jugendlichen, und sollen nie ohne Rückfrage online gehen.
+    python3 tools/uebernehmen.py [Eingangsordner]      (sonst ~/Downloads)
 
 Ruft nichts aus dem Netz ab. Fertige Eingangsdateien wandern nach .uebernommen/
 (nicht im Repository). Was nach einer Telefonnummer aussieht, wird abgewiesen —
@@ -45,14 +42,10 @@ def entfallene(spiele, neu, stand):
     return weg
 
 def main():
-    ohne_berichte = '--ohne-berichte' in sys.argv
-    ordner  = [a for a in sys.argv[1:] if not a.startswith('--')]
-    eingang = Path(ordner[0]) if ordner else Path.home() / 'Downloads'
+    eingang = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / 'Downloads'
     ABLAGE.mkdir(exist_ok=True)
     neu = []
     for pfad in eingang.glob('spielplan-ochtrup_*.json'):
-        if ohne_berichte and pfad.name.startswith('spielplan-ochtrup_meetingReport'):
-            continue
         try:
             d = json.loads(pfad.read_text(encoding='utf-8'))
             if d.get('format') != 1 or not ERLAUBT.match(d['schluessel']):
@@ -65,6 +58,8 @@ def main():
                 raise ValueError('enthält keine Mannschaften')
             if d['schluessel'].startswith('clubRankinglistLK') and len(re.findall(r'>\s*LK\d', d['html'])) < 20:
                 raise ValueError('enthält kaum LK-Einträge')
+            if d['schluessel'].startswith('meetingReport') and not re.search('einzelspiele|doppelspiele', d['html'], re.I):
+                raise ValueError('enthält keine Einzelergebnisse')
             neu.append((d['stand'], pfad, d))
         except (ValueError, KeyError, TypeError) as e:
             print(f'  ! abgewiesen: {pfad.name} – {e}')
