@@ -2,6 +2,27 @@
 
 > Warum die Dinge so sind, wie sie sind. Neue Entscheidung? Oben anfügen, mit Datum.
 
+## 2026-12-16 — Daten per Lesezeichen statt über Proxys
+
+Ansgars Entscheidung. liga.nu weist automatische Abrufe mit „403 Access Denied" ab: den
+eigenen Worker ebenso wie die Sammler von Tennis Til (dort ab 15.12.2026 im Protokoll, am
+14.12. lief es noch). Ob die Datenmenge von Tennis Til der Auslöser war, ist nicht belegt;
+der nächtliche Lauf (`tennis-abgleich.timer`) ist seit 16.12.2026 pausiert.
+
+**Wie:** Ansgar öffnet die liga.nu-Seite selbst, ein Lesezeichen (`tools/lesezeichen.js`,
+Einrichtung über `aktualisieren.html`) legt ihren Inhalt als Datei in Downloads,
+`Spielplan aktualisieren.command` übernimmt nach `aktuell/` und veröffentlicht nach
+Rückfrage. Die App liest nur noch eigene Dateien.
+
+**Bewusst so:** Keine Tarnung als Browser oder anderes Programm — die Sperre wird nicht
+umgangen. Namen und Telefonnummern der Mannschaftsführer (stehen auf der
+Mannschaftsseite) lässt das Lesezeichen weg, `uebernehmen.py` prüft nach; das Repository
+ist öffentlich.
+
+**Offen:** Kader und LK-Listen werden nicht übernommen, deshalb bleiben Spielerstatistik,
+Altersklassen und Aktive Spieler für die laufende Saison leer.
+`tools/einfrieren.py` ruft automatisch ab und wird am Saisonende vermutlich scheitern.
+
 ## 2026-09-19 — Abgeschlossene Saisons einfrieren (Sommer 2026)
 
 Ansgars Entscheidung. Die Sommersaison 2026 ist gespielt (20 Mannschaften, 107

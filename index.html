@@ -1128,12 +1128,11 @@
 const CLUB_NAME      = 'Ochtrup';
 const CLUB_TEAMS_URL = 'https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubTeams?club=26831';
 const CLUB_MEETINGS_URL = 'https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubMeetings?club=26831';
-const CORS_WORKER    = 'https://tennis-cors-proxy.dm8fnwtkwv.workers.dev/?url=';
 const LS_SEASON      = 'spielplan-saison';
 const LS_STATE_BASE  = 'spielplan-state';
 const LS_AUSWAHL_BASE= 'spielplan-meine-auswahl';
 const LS_HTML_BASE   = 'spielplan-html-v2';
-const LS_LEAGUES     = 'spielplan-leagues-v7';
+const LS_LEAGUES     = 'spielplan-leagues-v8';
 const LS_THEME       = 'spielplan-theme';
 const LS_OVERLAY_DARK  = 'spielplan-overlay-dark';
 const LS_OVERLAY_LIGHT = 'spielplan-overlay-light';
@@ -1142,7 +1141,7 @@ const HTML_CACHE_TTL = 4 * 60 * 60 * 1000;
 
 /* Eingefrorene Saisons: Alle liga.nu-Seiten einer abgeschlossenen Saison liegen als
    Kopie unter archiv/<ordner>/ (angelegt mit tools/einfrieren.py). Für die aktive
-   Saison liefert fetchURL() diese Kopien statt über die CORS-Proxys zu gehen, und die
+   Saison liefert fetchURL() diese Kopien, und die
    Saison bleibt im Umschalter, auch wenn liga.nu sie nicht mehr listet.
    Reihenfolge: älteste zuerst. */
 const ARCHIVE_DIRS = ['archiv/sommer-2026'];
@@ -1161,6 +1160,53 @@ async function loadArchives() {
     } catch(e) { console.warn('Archiv nicht ladbar:', dir, e.message); }
   }
 }
+/* Laufende Saison: liga.nu weist automatische Abrufe seit 12/2026 ab. Die Seiten werden
+   deshalb im Browser geöffnet, per Lesezeichen übergeben (aktualisieren.html) und liegen
+   als Dateien unter aktuell/. index.json nennt Dateien und Stand, spiele.json enthält die
+   Begegnungen des Vereins — sie ergänzen die Gruppenseiten, wo sie neuer sind. */
+let _aktuell = { stand: '', seiten: {} };
+let _spiele  = [];
+async function loadAktuell() {
+  try {
+    const [idx, sp] = await Promise.all(['index', 'spiele'].map(async n => {
+      const res = await fetch('aktuell/' + n + '.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }));
+    _aktuell = idx; _spiele = sp;
+  } catch(e) { console.warn('Aktuelle Daten nicht ladbar:', e.message); }
+}
+/* liga.nu-URL → Schlüssel in aktuell/index.json (gleich gebildet in tools/lesezeichen.js) */
+function aktuellKey(url) {
+  const u = new URL(url), typ = u.pathname.split('/').pop();
+  if (typ === 'groupPage')     return typ + '|' + u.searchParams.get('championship') + '|' + u.searchParams.get('group');
+  if (typ === 'meetingReport') return typ + '|' + u.searchParams.get('meeting');
+  return typ;
+}
+/* Begegnungen aus spiele.json über die der Gruppenseite legen; der neuere Stand gilt */
+function mergeSpiele(matches, league, addMissing) {
+  if (archiveFor(league.season)) return matches;
+  const seite = _aktuell.seiten[aktuellKey(league.url)];
+  const seitenStand = (seite && seite.stand) || '';
+  _spiele.filter(s => s.saison === league.season && league.teamId && (s.heimId === league.teamId || s.gastId === league.teamId)).forEach(s => {
+    const i = matches.findIndex(m => m.homeTeam === s.heim && m.awayTeam === s.gast);
+    if (i < 0 && !addMissing) return;
+    if (i >= 0 && s.stand < seitenStand) return;
+    if (s.ergebnis === 'zurückgezogen') { if (i >= 0) matches.splice(i, 1); return; }
+    const neu = {
+      dateStr: s.datum, timeStr: s.zeit, date: toDate(s.datum),
+      homeTeam: s.heim, awayTeam: s.gast, result: s.ergebnis, note: s.hinweis, reportUrl: s.bericht,
+      isHome: s.heimId === league.teamId, isClubMatch: true,
+      team: league.team, label: leagueDisplayLabel(league)
+    };
+    if (i >= 0) matches[i] = neu; else matches.push(neu);
+  });
+  return matches;
+}
+function ligaNuLink(url, text) {
+  return `<a href="${esc(url)}" target="_blank" rel="noopener" style="color:inherit">${text}</a>`;
+}
+
 function archiveFor(season) { return _archives.find(a => a.season === season) || null; }
 
 /* Saison (liga.nu-„championship", z. B. „MS 2026" oder „MS Winter 26/27").
@@ -1680,7 +1726,8 @@ function parseClubTeams(html) {
     if (seenGroups.has(season + '|' + group)) continue;
     seenGroups.add(season + '|' + group);
     const url = relHref.startsWith('http') ? relHref : 'https://wtv.liga.nu' + relHref;
-    results.push({ team: 'g' + group, season, label, sublabel, leagueLabel, url, color: [128, 128, 128] });
+    const teamId = (m[0].match(/[?&]team=(\d+)/) || ['',''])[1];
+    results.push({ team: 'g' + group, teamId, season, label, sublabel, leagueLabel, url, color: [128, 128, 128] });
   }
   return results;
 }
@@ -1763,21 +1810,14 @@ function buildTeamButtons() {
 }
 
 async function initLeagues() {
-  await loadArchives();
-  let cached = null;
-  try { cached = JSON.parse(localStorage.getItem(LS_LEAGUES) || 'null'); } catch(e) {}
-  if (cached && cached.ts && Date.now() - cached.ts < 24 * 3600 * 1000 && cached.leagues && cached.leagues.length) {
-    ALL_LEAGUES = cached.leagues;
-  } else {
-    try {
-      const html = await fetchURL(CLUB_TEAMS_URL);
-      ALL_LEAGUES = parseClubTeams(html);
-      if (ALL_LEAGUES.length) {
-        localStorage.setItem(LS_LEAGUES, JSON.stringify({ ts: Date.now(), leagues: ALL_LEAGUES }));
-      }
-    } catch(e) {
-      console.warn('Mannschaftsliste konnte nicht geladen werden:', e.message);
-    }
+  await Promise.all([loadArchives(), loadAktuell()]);
+  try {
+    ALL_LEAGUES = parseClubTeams(await fetchURL(CLUB_TEAMS_URL));
+    if (ALL_LEAGUES.length) localStorage.setItem(LS_LEAGUES, JSON.stringify({ ts: Date.now(), leagues: ALL_LEAGUES }));
+  } catch(e) {
+    /* Ohne Netz: zuletzt gesehene Mannschaftsliste */
+    console.warn('Mannschaftsliste konnte nicht geladen werden:', e.message);
+    try { ALL_LEAGUES = JSON.parse(localStorage.getItem(LS_LEAGUES)).leagues || []; } catch {}
   }
   /* Eingefrorene Saisons vorn anfügen — sie sind älter als alles, was liga.nu noch
      listet. Führt die Vereinsseite eine Saison selbst noch auf, gilt deren Liste. */
@@ -2065,48 +2105,17 @@ async function fetchURL(targetUrl) {
     } catch {}
   }
 
-  const encoded = encodeURIComponent(targetUrl);
-
-  function tryProxy(url, isJson, ctrl, timeoutMs) {
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-    return fetch(url, { signal: ctrl.signal })
-      .then(res => {
-        clearTimeout(timer);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return isJson ? res.json() : res.text();
-      })
-      .then(data => {
-        if (isJson) {
-          if (!data.contents || data.contents.length < 200) throw new Error('Zu kurz');
-          return data.contents;
-        }
-        if (data.length < 200) throw new Error('Zu kurz');
-        return data;
-      })
-      .catch(e => { clearTimeout(timer); throw e; });
+  /* Laufende Saison: übergebene Seite aus aktuell/ */
+  const key   = aktuellKey(targetUrl);
+  const seite = _aktuell.seiten[key];
+  if (seite && seite.datei) {
+    const res = await fetch('aktuell/' + seite.datei, { cache: 'no-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.text();
   }
-
-  /* Runde 1: eigener Worker (primär) + codetabs (backup) */
-  const c1 = new AbortController(), c2 = new AbortController();
-  try {
-    const result = await Promise.any([
-      tryProxy(CORS_WORKER + encoded,                                  false, c1, 8000),
-      tryProxy('https://api.codetabs.com/v1/proxy?quest=' + encoded,  false, c2, 8000),
-    ]);
-    c1.abort(); c2.abort();
-    return result;
-  } catch {}
-
-  /* Runde 2: nochmal mit längeren Timeouts */
-  const c3 = new AbortController(), c4 = new AbortController();
-  try {
-    return await Promise.any([
-      tryProxy(CORS_WORKER + encoded,                                  false, c3, 15000),
-      tryProxy('https://api.codetabs.com/v1/proxy?quest=' + encoded,  false, c4, 15000),
-    ]);
-  } catch(e) {
-    throw new Error('Alle Proxies fehlgeschlagen (' + (e.message || '') + ')');
-  }
+  /* Gruppenseite noch nicht übergeben: Begegnungen kommen trotzdem aus spiele.json */
+  if (key.startsWith('groupPage|') && _spiele.length) return '<!-- nur Begegnungen -->';
+  throw new Error('noch nicht übernommen');
 }
 
 /* Spielbericht laden — abgeschlossene Begegnungen werden im Session-Cache gehalten
@@ -2221,7 +2230,7 @@ function parseLeague(html, league) {
     ' B | ' + CLUB_NAME + ': ' + html.includes(CLUB_NAME) +
     ' | gefunden: ' + matches.length);
 
-  return matches;
+  return mergeSpiele(matches, league, true);
 }
 
 function parseLeagueAll(html, league) {
@@ -2289,7 +2298,7 @@ function parseLeagueAll(html, league) {
       team: league.team, label: leagueDisplayLabel(league)
     });
   }
-  return matches;
+  return mergeSpiele(matches, league, false);
 }
 
 /* ── Laden ─────────────────────────────────────────────────── */
@@ -2334,7 +2343,7 @@ async function loadAllData(forceRefresh = false) {
         league.rank = extractClubRank(cached);
         const rankEl = document.getElementById('rank-' + league.team);
         if (rankEl && league.rank) rankEl.textContent = 'Rang ' + league.rank;
-        allMatches = [...allMatches, ...parseLeague(cached, league)].sort((a, b) => a.date - b.date);
+        allMatches = [...allMatches, ...parseLeague(cached, league)].sort(byMatchTime);
       }
     }
   }
@@ -2374,7 +2383,7 @@ async function loadAllData(forceRefresh = false) {
       const rankEl = document.getElementById('rank-' + league.team);
       if (rankEl && league.rank) rankEl.textContent = 'Rang ' + league.rank;
       allMatches = allMatches.filter(m => m.team !== league.team);
-      allMatches = [...allMatches, ...parseLeague(html, league)].sort((a, b) => a.date - b.date);
+      allMatches = [...allMatches, ...parseLeague(html, league)].sort(byMatchTime);
       mc.style.opacity = '1';
       mc.style.pointerEvents = '';
       document.getElementById('controls-slider').style.pointerEvents = '';
@@ -2392,7 +2401,7 @@ async function loadAllData(forceRefresh = false) {
         const rankEl = document.getElementById('rank-' + league.team);
         if (rankEl && league.rank) rankEl.textContent = 'Rang ' + league.rank;
         allMatches = allMatches.filter(m => m.team !== league.team);
-        allMatches = [...allMatches, ...parseLeague(stale, league)].sort((a, b) => a.date - b.date);
+        allMatches = [...allMatches, ...parseLeague(stale, league)].sort(byMatchTime);
         mc.style.opacity = '1';
         mc.style.pointerEvents = '';
         document.getElementById('controls-slider').style.pointerEvents = '';
@@ -2428,7 +2437,7 @@ async function loadAllData(forceRefresh = false) {
   if (!allMatches.length) {
     errBanner.innerHTML =
       '<strong>⚠ Keine Spieldaten gefunden</strong><br>' +
-      'Mögliche Ursache: liga.nu blockiert den CORS-Proxy.<br>' +
+      'Für diese Saison wurden noch keine Daten übernommen. ' + ligaNuLink(CLUB_MEETINGS_URL, 'Auf liga.nu ansehen') + '<br>' +
       errors.join('<br>');
     errBanner.style.display = 'block';
     renderNextMatch();
@@ -2440,12 +2449,12 @@ async function loadAllData(forceRefresh = false) {
     errBanner.style.display = 'block';
   }
 
-  const now = new Date();
   const loaded = LEAGUES.filter(l => leagueHtml[l.team]).length;
   const missing = LEAGUES.filter(l => !leagueHtml[l.team]).map(l => l.label).join(', ');
-  ui.textContent = 'Zuletzt aktualisiert: ' +
-    now.toLocaleDateString('de-DE') + ' · ' +
-    now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr · ' +
+  const stand = _aktuell.stand ? new Date(_aktuell.stand) : null;
+  ui.textContent = (archiveFor(SEASON_KEY) ? 'Abgeschlossene Saison · ' : !stand ? '' : 'Stand: ' +
+    stand.toLocaleDateString('de-DE') + ' · ' +
+    stand.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr · ') +
     loaded + '/' + LEAGUES.length + ' Ligen' +
     (missing ? ' · Fehlend: ' + missing : '');
   ui.style.display = 'block';
@@ -2489,7 +2498,7 @@ async function retryTeam(league) {
       rankEl.classList.remove('rank-error');
     }
     allMatches = allMatches.filter(m => m.team !== league.team);
-    allMatches = [...allMatches, ...parseLeague(html, league)].sort((a, b) => a.date - b.date);
+    allMatches = [...allMatches, ...parseLeague(html, league)].sort(byMatchTime);
     renderNextMatch(); renderMatches();
   } catch(e) {
     league.fetchError = true;
@@ -2566,6 +2575,11 @@ function matchDateTime(date, timeStr) {
   const dt = new Date(date);
   if (parts) dt.setHours(+parts[1], +parts[2], 0, 0);
   return dt;
+}
+
+/* Zeitliche Reihenfolge, am selben Tag nach Uhrzeit */
+function byMatchTime(a, b) {
+  return matchDateTime(a.date, a.timeStr) - matchDateTime(b.date, b.timeStr);
 }
 
 /* Mannschaften-Zeile: eigene Mannschaft fett, Gegner normal */
@@ -2851,6 +2865,7 @@ async function autoRefreshRunning() {
   _autoRefreshTimer = null;
   const running = getRunningMatches();
   if (!running.length) return;
+  await loadAktuell();
   const teamSet = new Set(running.map(m => m.team));
   const leaguesToRefresh = LEAGUES.filter(l => teamSet.has(l.team));
   for (const league of leaguesToRefresh) {
@@ -2860,7 +2875,7 @@ async function autoRefreshRunning() {
       league.rank = extractClubRank(html);
       const newMatches = parseLeague(html, league);
       allMatches = allMatches.filter(m => m.team !== league.team);
-      allMatches = [...allMatches, ...newMatches].sort((a, b) => a.date - b.date);
+      allMatches = [...allMatches, ...newMatches].sort(byMatchTime);
     } catch(e) { /* silent — nächster Versuch in 15 min */ }
   }
   renderNextMatch();
@@ -2914,7 +2929,7 @@ async function showTable(team) {
     league.rank = extractClubRank(freshHtml);
     const newMatches = parseLeague(freshHtml, league);
     allMatches = allMatches.filter(m => m.team !== team);
-    allMatches = [...allMatches, ...newMatches].sort((a, b) => a.date - b.date);
+    allMatches = [...allMatches, ...newMatches].sort(byMatchTime);
     renderNextMatch(); renderMatches();
   } catch(e) {
     document.getElementById('detail-table-container').innerHTML =
@@ -2924,7 +2939,11 @@ async function showTable(team) {
 
   const html = leagueHtml[team];
   const table = parseStandingsTable(html);
-  if (!table) { alert('Tabelle noch nicht verfügbar.'); return; }
+  if (!table) {
+    document.getElementById('detail-table-container').innerHTML =
+      '<div class="status-msg">Tabelle noch nicht übernommen.<br>' + ligaNuLink(league.url, 'Auf liga.nu ansehen') + '</div>';
+    return;
+  }
 
   const rows = [...table.querySelectorAll('tr')];
   let tableHtml = '<table class="standings-table"><thead>';
@@ -3298,7 +3317,7 @@ async function showReport(team, reportUrl, matchObj) {
     fitReportTeams();
   } catch(e) {
     document.getElementById('report-content').innerHTML =
-      '<div class="status-msg">Spielbericht konnte nicht geladen werden.</div>';
+      '<div class="status-msg">Spielbericht noch nicht übernommen.<br>' + ligaNuLink(reportUrl, 'Auf liga.nu ansehen') + '</div>';
   }
 }
 
@@ -3734,7 +3753,7 @@ async function loadStatistik() {
 
     if (!_statistikData.length) {
       /* liga.nu veröffentlicht die gemeldeten Spieler erst nach Abschluss der Meldephase */
-      container.innerHTML = '<div class="status-msg">Für diese Saison hat liga.nu noch keine Mannschaftsmeldungen veröffentlicht.</div>';
+      container.innerHTML = '<div class="status-msg">Für diese Saison liegen keine Mannschaftsmeldungen vor.</div>';
       container.dataset.loaded = '';
       return;
     }

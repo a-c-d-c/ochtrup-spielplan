@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Spielplan aktualisieren</title>
+<style>
+:root{color-scheme:light dark}
+body{font:17px/1.5 -apple-system,system-ui,sans-serif;max-width:640px;margin:0 auto;padding:24px 16px 60px;background:light-dark(#f0f2f8,#12162a);color:light-dark(#1a1d2e,#e8eaf5)}
+h1{font-size:1.5em}h2{font-size:1.1em;margin-top:2em}a{color:light-dark(#2545b0,#9db2ff)}
+.knopf{display:inline-block;padding:10px 16px;border-radius:10px;background:#2545b0;color:#fff;font-weight:600;text-decoration:none}
+li{margin:8px 0}small{opacity:.7}
+</style></head><body>
+<h1>Spielplan aktualisieren</h1>
+<h2>Einmalig einrichten</h2>
+<p>Diesen Knopf in die Lesezeichenleiste ziehen:</p>
+<p><a class="knopf" id="lz" href="#">An Spielplan übergeben</a></p>
+<h2>Nach einem Spieltag</h2>
+<ol>
+<li><a href="https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubMeetings?searchType=0&amp;searchTimeRange=13-18983&amp;selectedTeamId=WONoSelectionString&amp;club=26831&amp;searchMeetings=Suchen" target="_blank" rel="noopener">Begegnungen öffnen</a> und das Lesezeichen anklicken. <small>Der Link zeigt Winter 2026/2027; für eine andere Saison dort „Zeitraum“ umstellen und „Suchen“.</small> <small id="s-clubMeetings"></small></li>
+<li>Wer auch Tabellen will: unten die Mannschaft öffnen und das Lesezeichen anklicken.</li>
+<li>Auf dem Mac „Spielplan aktualisieren.command“ doppelklicken und mit j bestätigen.</li>
+</ol>
+<h2>Mannschaften und Tabellen</h2>
+<p><a href="https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubTeams?club=26831" target="_blank" rel="noopener">Mannschaftsliste</a> <small id="s-clubTeams"></small><br><small>Nötig beim ersten Mal und zu Beginn jeder Saison.</small></p>
+<ul id="teams"></ul>
+<script>
+(async () => {
+  const lz = document.getElementById('lz');
+  lz.href = 'javascript:' + encodeURIComponent(await (await fetch('tools/lesezeichen.js', { cache: 'no-cache' })).text());
+  lz.onclick = e => e.preventDefault();
+  let seiten = {};
+  try { seiten = (await (await fetch('aktuell/index.json', { cache: 'no-cache' })).json()).seiten; } catch (e) {}
+  const stand = k => seiten[k] ? 'Stand ' + new Date(seiten[k].stand).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : 'noch nicht übernommen';
+  ['clubMeetings', 'clubTeams'].forEach(k => document.getElementById('s-' + k).textContent = '(' + stand(k) + ')');
+  if (!seiten.clubTeams) return;
+  const doc = new DOMParser().parseFromString(await (await fetch('aktuell/' + seiten.clubTeams.datei, { cache: 'no-cache' })).text(), 'text/html');
+  doc.querySelectorAll('a[href*="groupPage"]').forEach(a => {
+    const u = new URL(a.getAttribute('href'), 'https://wtv.liga.nu');
+    const saison = u.searchParams.get('championship');
+    if (saison === 'MS 2026') return;                       // eingefroren, siehe archiv/
+    const li = document.createElement('li'), l = document.createElement('a'), s = document.createElement('small');
+    l.href = u.href; l.target = '_blank'; l.rel = 'noopener';
+    l.textContent = a.closest('tr').cells[0].textContent.trim();
+    s.textContent = ' (' + stand('groupPage|' + saison + '|' + u.searchParams.get('group')) + ')';
+    li.append(l, s); document.getElementById('teams').append(li);
+  });
+})();
+</script></body></html>

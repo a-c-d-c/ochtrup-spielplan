@@ -6,8 +6,8 @@
 ## Was das hier ist
 
 Eine **statische PWA** für den Spielplan des TC 1928 Ochtrup — kein Server, keine
-Datenbank. `index.html` trägt alles: Aufbau, Gestaltung und Logik. Die Spieldaten holt
-die Seite zur Laufzeit direkt von **liga.nu** über CORS-Proxys.
+Datenbank. `index.html` trägt alles: Aufbau, Gestaltung und Logik. Die Spieldaten liegen
+als Dateien unter `aktuell/`, übergeben per Lesezeichen von **liga.nu**.
 
 Ausgeliefert wird über **GitHub Pages**: `a-c-d-c.github.io/ochtrup-spielplan/`
 (im Dock als „Spielplan").
@@ -44,13 +44,12 @@ dieser Ordner ein echter Klon mit richtigem Remote, `git push` funktioniert also
 **Ausliefern ist nach außen sichtbar** — es ist die Seite eines fremden Vereins. Vor
 einem Push fragen.
 
-## Vorsicht bei den CORS-Proxys
+## Woher die Daten kommen
 
-Die Seite holt liga.nu-Daten über fremde Vermittler (`api.allorigins.win`,
-`corsproxy.io`, `api.codetabs.com`, dazu ein eigener Cloudflare Worker). Fällt einer
-aus, bleibt die Seite leer, **ohne Fehlermeldung** — das ist der wahrscheinlichste
-Grund, wenn „nichts mehr geht". Zuerst in der Browser-Konsole nachsehen, nicht im Code
-suchen.
+liga.nu sperrt automatische Abrufe (seit 12/2026). **Keine Proxys und keine Tarnung wieder
+einbauen.** Ansgar öffnet die Seite selbst, das Lesezeichen übergibt sie — siehe
+`docs/entscheidungen.md`, 2026-12-16. Wirkt der Plan veraltet: zuerst auf den „Stand" unten
+in der App sehen, dann `aktuell/index.json`.
 
 ## Am Bildschirm prüfen
 

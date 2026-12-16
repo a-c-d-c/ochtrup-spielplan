@@ -1,8 +1,8 @@
 # Spielplan 26 — TC 1928 Ochtrup
 
 Eine statische Web-App (PWA), die den Spielplan der Mannschaften zeigt: Begegnungen,
-Ergebnisse, Tabellen, Favoriten und Spielberichte. Die Daten kommen zur Laufzeit direkt
-von **liga.nu**, es gibt keinen eigenen Server und keine Datenbank. Abgeschlossene
+Ergebnisse, Tabellen, Favoriten und Spielberichte. Die Daten stammen
+von **liga.nu** und liegen als Dateien unter `aktuell/`; es gibt keinen eigenen Server und keine Datenbank. Abgeschlossene
 Saisons liegen als Kopie unter `archiv/` und brauchen liga.nu nicht mehr.
 
 ## Wo sie läuft
@@ -29,6 +29,11 @@ Ausgeliefert über GitHub Pages aus diesem Repository.
 3. Committen.
 4. Ausliefern per `git push`. **Das ist sofort öffentlich sichtbar** — es ist die Seite
    eines Vereins. Vorher fragen.
+
+## Daten aktualisieren
+
+`aktualisieren.html` öffnen und den Schritten folgen: Begegnungen auf liga.nu öffnen,
+Lesezeichen anklicken, `Spielplan aktualisieren.command` starten.
 
 ## Offener Punkt
 
