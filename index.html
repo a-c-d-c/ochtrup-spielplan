@@ -138,6 +138,9 @@
   /* ── Saison-Umschalter (Sommer / Winter) ── */
   .season-row { display: flex; gap: 6px; margin-top: 10px; }
   .season-row:empty { display: none; }
+  .header-sub-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 6px; }
+  .header-sub-row p { margin-top: 0; }
+  .btn-season.btn-tennisde { flex: 0 0 auto; padding: 7px 12px; text-decoration: none; }
   .btn-season {
     background: transparent;
     border: 1px solid #2e3150;
@@ -965,7 +968,11 @@
     <img src="logo.png" class="header-logo" alt="TC 1928 Ochtrup Logo" onerror="this.style.display='none'">
     <h1><a class="header-club-link" href="https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubInfoDisplay?club=26831" target="_blank" rel="noopener" title="Vereinsseite auf liga.nu">TC 1928 Ochtrup</a></h1>
   </div>
-  <p id="header-sub">Spielplan · Münsterland</p>
+  <div class="header-sub-row">
+    <p id="header-sub">Spielplan · Münsterland</p>
+    <!-- Echter Link statt window.open: nur so öffnet das Handy die tennis.de-App direkt -->
+    <a class="btn-season btn-tennisde" href="https://www.tennis.de/spielen/spielbetrieb/mannschaftssuche.html#teamview/26831" target="_blank" rel="noopener" title="Alle Mannschaften in tennis.de öffnen">tennis.de ↗</a>
+  </div>
   <div class="season-row" id="season-row"></div>
 </div>
 
