@@ -2,6 +2,17 @@
 
 > Warum die Dinge so sind, wie sie sind. Neue Entscheidung? Oben anfügen, mit Datum.
 
+## 2026-12-16 — Automatik nach dem Lesezeichen
+
+Ansgars Entscheidung: Nach dem Klick auf das Lesezeichen veröffentlicht der Mac ohne
+Rückfrage. Ein LaunchAgent (`com.ansgar.spielplan-ochtrup`) beobachtet den Download-Ordner
+und startet `tools/automatik.sh`. Protokoll: `~/Library/Logs/spielplan-ochtrup.log`.
+
+**Grenzen, bewusst so:** Nur `aktuell/` geht online; liegen andere unveröffentlichte Commits
+vor, wird nichts hochgeladen. Spielberichte (Namen, auch von Jugendlichen) nie automatisch.
+Die liga.nu-Seite öffnet weiterhin Ansgar selbst — kein zeitgesteuerter Browser, das wäre
+wieder ein automatischer Abruf.
+
 ## 2026-12-16 — Daten per Lesezeichen statt über Proxys
 
 Ansgars Entscheidung. liga.nu weist automatische Abrufe mit „403 Access Denied" ab: den

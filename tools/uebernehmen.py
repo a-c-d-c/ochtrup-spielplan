@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Übernimmt die vom Lesezeichen abgelegten Dateien nach aktuell/.
 
-    python3 tools/uebernehmen.py [Eingangsordner]      (sonst ~/Downloads)
+    python3 tools/uebernehmen.py [--ohne-berichte] [Eingangsordner]      (sonst ~/Downloads)
+
+--ohne-berichte (so ruft die Automatik auf): Spielberichte bleiben liegen. Sie enthalten
+Spielernamen, auch von Jugendlichen, und sollen nie ohne Rückfrage online gehen.
 
 Ruft nichts aus dem Netz ab. Fertige Eingangsdateien wandern nach .uebernommen/
 (nicht im Repository). Was nach einer Telefonnummer aussieht, wird abgewiesen —
-das Repository ist öffentlich."""
+das Repository ist öffentlich. Abgewiesenes landet in .uebernommen/abgewiesen/."""
 import json, re, sys
 from pathlib import Path
 
@@ -22,9 +25,14 @@ def schreiben(pfad, daten):
     pfad.write_text(json.dumps(daten, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
 
 def main():
-    eingang = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / 'Downloads'
+    ohne_berichte = '--ohne-berichte' in sys.argv
+    ordner  = [a for a in sys.argv[1:] if not a.startswith('--')]
+    eingang = Path(ordner[0]) if ordner else Path.home() / 'Downloads'
+    ABLAGE.mkdir(exist_ok=True)
     neu = []
     for pfad in eingang.glob('spielplan-ochtrup_*.json'):
+        if ohne_berichte and pfad.name.startswith('spielplan-ochtrup_meetingReport'):
+            continue
         try:
             d = json.loads(pfad.read_text(encoding='utf-8'))
             if d.get('format') != 1 or not ERLAUBT.match(d['schluessel']):
@@ -33,14 +41,18 @@ def main():
                 [{k: v for k, v in s.items() if k != 'bericht'} for s in d.get('spiele', [])])
             if TELEFON.search(sichtbar):
                 raise ValueError('enthält möglicherweise eine Telefonnummer')
+            if d['schluessel'] == 'clubTeams' and 'groupPage' not in d['html']:
+                raise ValueError('enthält keine Mannschaften')
             neu.append((d['stand'], pfad, d))
         except (ValueError, KeyError, TypeError) as e:
-            print(f'  ! übersprungen: {pfad.name} – {e}')
+            print(f'  ! abgewiesen: {pfad.name} – {e}')
+            (ABLAGE / 'abgewiesen').mkdir(exist_ok=True)
+            pfad.replace(ABLAGE / 'abgewiesen' / pfad.name)
     if not neu:
         print('Keine neuen Dateien vom Lesezeichen gefunden.')
         return 1
 
-    ZIEL.mkdir(exist_ok=True); ABLAGE.mkdir(exist_ok=True)
+    ZIEL.mkdir(exist_ok=True)
     index  = lesen(ZIEL / 'index.json', {'stand': '', 'seiten': {}})
     spiele = {(s['saison'], s['heimId'], s['gastId']): s for s in lesen(ZIEL / 'spiele.json', [])}
     for stand, pfad, d in sorted(neu, key=lambda x: x[0]):      # älteste zuerst, neueste gewinnt

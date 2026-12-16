@@ -33,7 +33,8 @@ Ausgeliefert über GitHub Pages aus diesem Repository.
 ## Daten aktualisieren
 
 `aktualisieren.html` öffnen und den Schritten folgen: Begegnungen auf liga.nu öffnen,
-Lesezeichen anklicken, `Spielplan aktualisieren.command` starten.
+Lesezeichen anklicken. Auf Ansgars Mac veröffentlicht `tools/automatik.sh` den Rest von selbst;
+`Spielplan aktualisieren.command` ist der Weg von Hand (und der einzige für Spielberichte).
 
 ## Offener Punkt
 
