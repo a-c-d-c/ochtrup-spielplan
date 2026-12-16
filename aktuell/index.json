@@ -1,5 +1,5 @@
 {
- "stand": "2026-12-16T05:24:32.637Z",
+ "stand": "2026-12-16T08:02:26.724Z",
  "seiten": {
   "clubMeetings": {
    "stand": "2026-12-16T05:14:37.381Z"
@@ -63,6 +63,10 @@
   "groupPage|MS Winter 26/27|116": {
    "stand": "2026-12-16T05:24:32.637Z",
    "datei": "groupPage-MS-Winter-26-27-116.html"
+  },
+  "clubRankinglistLK|1": {
+   "stand": "2026-12-16T08:02:26.724Z",
+   "datei": "clubRankinglistLK-1.html"
   }
  }
 }
