@@ -38,6 +38,8 @@ letzte Spiel der Saison ersatzlos weg, bleibt es stehen — der Zeitraum ist nic
 Ist ein auf der übergebenen Gruppenseite noch offenes Spiel inzwischen vorbei (oder liegt
 sein Ergebnis schon in `spiele.json`), öffnet „Tabelle" die Seite auf liga.nu statt der
 alten Kopie. Tabellen müssen deshalb nicht jede Woche neu übergeben werden.
+`aktualisieren.html` listet die veralteten Tabellen nach derselben Regel (`neueSpiele` dort,
+`tabelleVeraltet` in `index.html`) — wer eine ändert, muss die andere mitziehen.
 
 ## 2026-12-16 — Automatik nach dem Lesezeichen
 

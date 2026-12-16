@@ -14,13 +14,16 @@ li{margin:8px 0}summary{cursor:pointer}#berichte a:visited{color:light-dark(#8a8
 <p><b>Was passiert:</b> Auf liga.nu öffnen sich die Begegnungen. Klicke dort das Lesezeichen „An Spielplan übergeben“ an. Es übergibt Termine und Ergebnisse und öffnet den ersten fehlenden Spielbericht. Klicke es auf jeder neuen Seite wieder an, bis „Fertig“ erscheint. Den Rest macht der Mac.</p>
 <p><small id="s-clubMeetings"></small> <small id="s-berichte"></small><br><small>Der Knopf zeigt den Winter 2026/2027.</small></p>
 <details id="einzeln"><summary>Fehlende Berichte einzeln öffnen</summary><ul id="berichte"></ul></details>
+<h2>Tabellen nach dem Spieltag <small id="s-tabellen"></small></h2>
+<p id="tabellen-text">Hier wurde seit deiner letzten Übergabe gespielt. Mannschaft anklicken, dann auf liga.nu das Lesezeichen. Am besten erst, wenn alle Ergebnisse eingetragen sind.</p>
+<ul id="tabellen"></ul>
 <h2>Leistungsklassen (LK)</h2>
 <p>Für Altersklassen und Aktive Spieler, so oft du frische Werte brauchst. Beide Seiten öffnen und jeweils das Lesezeichen anklicken:</p>
 <ul>
 <li><a href="https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubRankinglistLK?federation=WTV&amp;club=2015325&amp;gender=1" target="_blank" rel="noopener">LK Herren und Junioren</a> <small id="s-lk1"></small></li>
 <li><a href="https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubRankinglistLK?federation=WTV&amp;club=2015325&amp;gender=0" target="_blank" rel="noopener">LK Damen und Juniorinnen</a> <small id="s-lk0"></small></li>
 </ul>
-<h2>Mannschaften und Tabellen</h2>
+<h2>Alle Mannschaften und Tabellen</h2>
 <p><a href="https://wtv.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubTeams?club=26831" target="_blank" rel="noopener">Mannschaftsliste</a> <small id="s-clubTeams"></small><br><small>Nötig beim ersten Mal und zu Beginn jeder Saison.</small></p>
 <ul id="teams"></ul>
 <h2>Einmalig einrichten</h2>
@@ -41,6 +44,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) weg =
   ['1', '0'].forEach(g => document.getElementById('s-lk' + g).textContent = '(' + stand('clubRankinglistLK|' + g) + ')');
   let spiele = [];
   try { spiele = await (await fetch('aktuell/spiele.json', { cache: 'no-cache' })).json(); } catch (e) {}
+  const gespielt = spiele.filter(s => /^\d+:\d+$/.test(s.ergebnis));
   spiele = spiele.filter(s => s.bericht && /^\d+:\d+$/.test(s.ergebnis));
   const fehlt = spiele.filter(s => !seiten['meetingReport|' + new URL(s.bericht).searchParams.get('meeting')]).reverse();
   document.getElementById('s-berichte').textContent = '(Spielberichte: ' + (fehlt.length ? fehlt.length + ' von ' + spiele.length + ' fehlen' : 'alle ' + spiele.length + ' übernommen') + ')';
@@ -55,6 +59,26 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) weg =
   });
   if (!seiten.clubTeams) return;
   const doc = new DOMParser().parseFromString(await (await fetch('aktuell/' + seiten.clubTeams.datei, { cache: 'no-cache' })).text(), 'text/html');
+  /* Spiele der übergebenen Gruppenseite, die dort noch ohne Ergebnis, inzwischen aber vorbei sind
+     (bei verlegten steht „ursprünglich am …" statt „offen").
+     Gleiche Regel wie tabelleVeraltet() in index.html: 2er-Teams 4 Stunden, sonst 6. */
+  const neueSpiele = async (key, name, teamId) => {
+    if (!seiten[key]) return 0;
+    const html = await (await fetch('aktuell/' + seiten[key].datei, { cache: 'no-cache' })).text();
+    const dauer = (/\b2er\b/i.test(name) ? 4 : 6) * 3600000;
+    let tag = null, n = 0;
+    new DOMParser().parseFromString(html, 'text/html').querySelectorAll('table tr').forEach(tr => {
+      const t = [...tr.cells].map(c => c.textContent.replace(/\s+/g, ' ').trim());
+      const d = t.join(' | ').match(/(\d{2})\.(\d{2})\.(\d{4})(?:[ |]+(\d{2}):(\d{2}))?/);
+      if (d) tag = new Date(+d[3], d[2] - 1, +d[1], d[4] || 23, d[5] || 59);
+      const teams = t.filter(x => x.length > 3 && /[a-zäöü]{2}/i.test(x) && !/^(offen|anzeigen|ursprünglich.*|.*zurückgezogen.*)$/i.test(x) && !/\d{2}\.\d{2}\.\d{4}/.test(x));
+      if (!tag || tr.querySelector('th') || teams.length < 2 || t.some(x => /^\d+:\d+$/.test(x) || /zurückgezogen/i.test(x))) return;
+      if (tag.getTime() + dauer < Date.now() || gespielt.some(s => s.heim === teams[0] && s.gast === teams[1] && (s.heimId === teamId || s.gastId === teamId))) n++;
+    });
+    return n;
+  };
+  const gemerkt = JSON.parse(sessionStorage.getItem('tabellen-geoeffnet') || '{}');
+  const pruefungen = [];
   doc.querySelectorAll('a[href*="groupPage"]').forEach(a => {
     const u = new URL(a.getAttribute('href'), 'https://wtv.liga.nu');
     const saison = u.searchParams.get('championship');
@@ -64,6 +88,21 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) weg =
     l.textContent = a.closest('tr').cells[0].textContent.trim();
     s.textContent = ' (' + stand('groupPage|' + saison + '|' + u.searchParams.get('group')) + ')';
     li.append(l, s); document.getElementById('teams').append(li);
+    const portrait = a.closest('tr').querySelector('a[href*="teamPortrait"]');
+    const teamId = portrait && new URL(portrait.getAttribute('href'), 'https://wtv.liga.nu').searchParams.get('team');
+    const key = 'groupPage|' + saison + '|' + u.searchParams.get('group');
+    pruefungen.push(neueSpiele(key, l.textContent, teamId).then(n => {
+      if (!n) return null;
+      const li2 = document.createElement('li'), l2 = l.cloneNode(true), s2 = document.createElement('small');
+      const offen = () => { s2.textContent = ' (' + n + (n === 1 ? ' neues Spiel' : ' neue Spiele') + (gemerkt[key] === seiten[key].stand ? ', schon geöffnet' : '') + ')'; };
+      l2.onclick = () => { gemerkt[key] = seiten[key].stand; sessionStorage.setItem('tabellen-geoeffnet', JSON.stringify(gemerkt)); offen(); };
+      offen(); li2.append(l2, s2);
+      return li2;
+    }));
   });
+  const veraltet = (await Promise.all(pruefungen)).filter(Boolean);
+  document.getElementById('tabellen').append(...veraltet);
+  document.getElementById('s-tabellen').textContent = veraltet.length ? '(' + veraltet.length + ' von ' + pruefungen.length + ')' : '';
+  if (!veraltet.length) document.getElementById('tabellen-text').textContent = 'Alle Tabellen sind auf dem neuesten Stand.';
 })();
 </script></body></html>
