@@ -1,5 +1,5 @@
 {
- "stand": "2026-12-19T18:07:34.922Z",
+ "stand": "2026-12-19T18:11:36.041Z",
  "seiten": {
   "clubMeetings": {
    "stand": "2026-12-19T18:05:19.709Z"
@@ -163,6 +163,10 @@
   "meetingReport|12932568": {
    "stand": "2026-12-16T08:33:14.577Z",
    "datei": "meetingReport-12932568.html"
+  },
+  "meetingReport|12940391": {
+   "stand": "2026-12-19T18:11:36.041Z",
+   "datei": "meetingReport-12940391.html"
   }
  }
 }
