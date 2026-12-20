@@ -1,8 +1,8 @@
 {
- "stand": "2026-12-20T18:34:32.428Z",
+ "stand": "2026-12-20T18:39:24.884Z",
  "seiten": {
   "clubMeetings": {
-   "stand": "2026-12-20T18:34:32.428Z"
+   "stand": "2026-12-20T18:39:14.941Z"
   },
   "clubTeams": {
    "stand": "2026-12-16T05:21:53.611Z",
@@ -167,6 +167,14 @@
   "meetingReport|12940391": {
    "stand": "2026-12-19T18:11:36.041Z",
    "datei": "meetingReport-12940391.html"
+  },
+  "meetingReport|12939791": {
+   "stand": "2026-12-20T18:39:21.310Z",
+   "datei": "meetingReport-12939791.html"
+  },
+  "meetingReport|12940417": {
+   "stand": "2026-12-20T18:39:24.884Z",
+   "datei": "meetingReport-12940417.html"
   }
  }
 }
